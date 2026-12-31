@@ -92,7 +92,10 @@ pub fn parse_pool_range(range: &str) -> Result<(std::net::Ipv4Addr, std::net::Ip
         let net = u32::from(ip) & mask;
         let bcast = net | !mask;
         if pfx >= 31 {
-            Ok((std::net::Ipv4Addr::from(net), std::net::Ipv4Addr::from(bcast)))
+            Ok((
+                std::net::Ipv4Addr::from(net),
+                std::net::Ipv4Addr::from(bcast),
+            ))
         } else {
             Ok((
                 std::net::Ipv4Addr::from(net + 1),
@@ -766,13 +769,16 @@ pub mod native {
             };
             let handle = self.handle.clone();
             self.run_nl(async move {
-                let mut req = handle.address().add(index, IpAddr::V4(ip), prefix).replace();
+                let mut req = handle
+                    .address()
+                    .add(index, IpAddr::V4(ip), prefix)
+                    .replace();
                 if let Some(p) = peer_ip
                     && p != ip
                 {
-                    req.message_mut()
-                        .attributes
-                        .retain(|a| !matches!(a, AddressAttribute::Address(_) | AddressAttribute::Local(_)));
+                    req.message_mut().attributes.retain(|a| {
+                        !matches!(a, AddressAttribute::Address(_) | AddressAttribute::Local(_))
+                    });
                     req.message_mut()
                         .attributes
                         .push(AddressAttribute::Local(IpAddr::V4(ip)));
@@ -838,7 +844,8 @@ pub mod native {
                         .v4()
                         .destination_prefix(dst_ip, prefix)
                         .replace();
-                    req.message_mut().header.kind = netlink_packet_route::route::RouteType::BlackHole;
+                    req.message_mut().header.kind =
+                        netlink_packet_route::route::RouteType::BlackHole;
                     if distance > 0 {
                         req.message_mut()
                             .attributes
@@ -982,7 +989,13 @@ pub mod native {
                         NeighbourState::Failed => "failed",
                         NeighbourState::Incomplete => "incomplete",
                         NeighbourState::Noarp => "noarp",
-                        _ => if mac.is_empty() { "incomplete" } else { "reachable" },
+                        _ => {
+                            if mac.is_empty() {
+                                "incomplete"
+                            } else {
+                                "reachable"
+                            }
+                        }
                     }
                     .to_string();
                     out.push(ArpRecord {
@@ -1292,12 +1305,9 @@ pub mod native {
                     .await
                     .map_err(|e| format!("netlink bridge port add failed: {e}"))
             })?;
-            let id = self.shadow.add_bridge_port_unchecked(
-                bridge.clone(),
-                iface,
-                pvid,
-                comment,
-            )?;
+            let id = self
+                .shadow
+                .add_bridge_port_unchecked(bridge.clone(), iface, pvid, comment)?;
             self.reconcile_bridge_vlans(&bridge);
             Ok(id)
         }
@@ -1415,7 +1425,8 @@ pub mod native {
             // Ensure parent interface is UP so the VLAN interface immediately attains LOWER_UP
             if !disabled {
                 let handle = self.handle.clone();
-                let _ = self.run_nl(async move { handle.link().set(parent_idx).up().execute().await });
+                let _ =
+                    self.run_nl(async move { handle.link().set(parent_idx).up().execute().await });
             }
             let handle = self.handle.clone();
             let vname = name.clone();
@@ -1450,12 +1461,8 @@ pub mod native {
 
         fn remove_vlan(&mut self, id_or_name: &str) -> Result<(), String> {
             let vlans = self.shadow.list_vlans();
-            let idx = MockBackend::resolve_index_or_name_pub(
-                &vlans,
-                id_or_name,
-                |v| &v.id,
-                |v| &v.name,
-            )?;
+            let idx =
+                MockBackend::resolve_index_or_name_pub(&vlans, id_or_name, |v| &v.id, |v| &v.name)?;
             let name = vlans[idx].name.clone();
             let parent = vlans[idx].interface.clone();
             if let Ok(ifidx) = self.find_ifindex(&name) {
@@ -1486,12 +1493,8 @@ pub mod native {
 
         fn set_vlan(&mut self, id_or_name: &str, update: VlanUpdate) -> Result<(), String> {
             let vlans = self.shadow.list_vlans();
-            let idx = MockBackend::resolve_index_or_name_pub(
-                &vlans,
-                id_or_name,
-                |v| &v.id,
-                |v| &v.name,
-            )?;
+            let idx =
+                MockBackend::resolve_index_or_name_pub(&vlans, id_or_name, |v| &v.id, |v| &v.name)?;
             let old = vlans[idx].clone();
             let new_name = update.name.clone().unwrap_or_else(|| old.name.clone());
             let new_parent_raw = update
@@ -1623,8 +1626,7 @@ pub mod native {
                 });
                 let _ = self.shadow.restore(snap);
             }
-            self.shadow
-                .add_interface_list_member(list, iface, comment)
+            self.shadow.add_interface_list_member(list, iface, comment)
         }
         fn remove_interface_list_member(&mut self, id_or_index: &str) -> Result<(), String> {
             self.shadow.remove_interface_list_member(id_or_index)
@@ -1693,7 +1695,10 @@ pub mod native {
             comment: String,
         ) -> Result<String, String> {
             let iface = self.resolve_interface_name(&interface)?;
-            if !matches!(openros_model::Value::parse_cidr(&address), Some((IpAddr::V4(_), _))) {
+            if !matches!(
+                openros_model::Value::parse_cidr(&address),
+                Some((IpAddr::V4(_), _))
+            ) {
                 return Err(format!("invalid IPv4 CIDR address '{address}'"));
             }
             let _ = self.find_ifindex(&iface)?;
@@ -2503,11 +2508,7 @@ pub mod native {
             {
                 stop_udhcpc(&iface);
                 if !updated.disabled {
-                    let _ = start_udhcpc(
-                        &iface,
-                        updated.add_default_route,
-                        updated.use_peer_dns,
-                    );
+                    let _ = start_udhcpc(&iface, updated.add_default_route, updated.use_peer_dns);
                 }
             }
             Ok(())
@@ -2796,7 +2797,10 @@ pub mod native {
             if !snapshot.identity.trim().is_empty()
                 && Path::new("/proc/sys/kernel/hostname").exists()
             {
-                let _ = fs::write("/proc/sys/kernel/hostname", format!("{}\n", snapshot.identity));
+                let _ = fs::write(
+                    "/proc/sys/kernel/hostname",
+                    format!("{}\n", snapshot.identity),
+                );
             }
 
             // [E-10] Replay persisted hardware interface renames BEFORE creating bridges/VLANs/IPs
@@ -2846,7 +2850,13 @@ pub mod native {
                 {
                     let handle = self.handle.clone();
                     let _ = self.run_nl(async move {
-                        handle.link().set(p_idx).controller(br_idx).up().execute().await
+                        handle
+                            .link()
+                            .set(p_idx)
+                            .controller(br_idx)
+                            .up()
+                            .execute()
+                            .await
                     });
                 }
             }
@@ -2858,7 +2868,12 @@ pub mod native {
                     let name = vlan.name.clone();
                     let vid = vlan.vlan_id;
                     let _ = self.run_nl(async move {
-                        handle.link().add().vlan(name, parent_idx, vid).execute().await
+                        handle
+                            .link()
+                            .add()
+                            .vlan(name, parent_idx, vid)
+                            .execute()
+                            .await
                     });
                 }
                 let _ = self.set_interface_disabled(&vlan.name, vlan.disabled);
@@ -3253,12 +3268,8 @@ pub mod native {
             let (Some(iface), Some(pk)) = (r.get("interface"), r.get("public-key")) else {
                 return Ok(());
             };
-            let mut args: Vec<String> = vec![
-                "set".into(),
-                iface.clone(),
-                "peer".into(),
-                pk.clone(),
-            ];
+            let mut args: Vec<String> =
+                vec!["set".into(), iface.clone(), "peer".into(), pk.clone()];
             let psk_path = if let Some(psk) = r.get("preshared-key").filter(|s| !s.is_empty()) {
                 let p = format!("/run/openros-wg-psk-{}.key", std::process::id());
                 let _ = fs::create_dir_all("/run");
@@ -3377,7 +3388,10 @@ pub mod native {
                             continue;
                         };
                         let created = if self.find_ifindex(name).is_err() {
-                            Self::run_cmd_checked(ip, &["link", "add", "dev", name, "type", "wireguard"])?;
+                            Self::run_cmd_checked(
+                                ip,
+                                &["link", "add", "dev", name, "type", "wireguard"],
+                            )?;
                             true
                         } else {
                             false
@@ -3399,7 +3413,10 @@ pub mod native {
                             wg_res?;
                         }
                         if let Some(mtu) = r.get("mtu").filter(|s| !s.is_empty()) {
-                            Self::run_cmd_best_effort(ip, &["link", "set", "dev", name, "mtu", mtu]);
+                            Self::run_cmd_best_effort(
+                                ip,
+                                &["link", "set", "dev", name, "mtu", mtu],
+                            );
                         }
                         let state = if r.get("disabled").map(String::as_str) == Some("yes") {
                             "down"
@@ -3407,7 +3424,9 @@ pub mod native {
                             "up"
                         };
                         // [F-07] Check `ip link set up` so UDP port conflicts fail loudly instead of marking interface running
-                        if let Err(e) = Self::run_cmd_checked(ip, &["link", "set", "dev", name, state]) {
+                        if let Err(e) =
+                            Self::run_cmd_checked(ip, &["link", "set", "dev", name, state])
+                        {
                             if created {
                                 Self::run_cmd_best_effort(ip, &["link", "del", "dev", name]);
                             }
@@ -3429,7 +3448,9 @@ pub mod native {
                 "interface/wireguard/peers" => {
                     let after_keys: BTreeSet<(&str, &str)> = after
                         .iter()
-                        .filter_map(|r| Some((r.get("interface")?.as_str(), r.get("public-key")?.as_str())))
+                        .filter_map(|r| {
+                            Some((r.get("interface")?.as_str(), r.get("public-key")?.as_str()))
+                        })
                         .collect();
                     for r in before {
                         if let (Some(iface), Some(pk)) = (r.get("interface"), r.get("public-key"))
@@ -3439,7 +3460,8 @@ pub mod native {
                         }
                     }
                     for r in after {
-                        let (Some(iface), Some(pk)) = (r.get("interface"), r.get("public-key")) else {
+                        let (Some(iface), Some(pk)) = (r.get("interface"), r.get("public-key"))
+                        else {
                             continue;
                         };
                         if r.get("disabled").map(String::as_str) == Some("yes") {
@@ -3492,7 +3514,8 @@ pub mod native {
                                 args.push("local".into());
                                 args.push(local.clone());
                             }
-                            if let Some(remote) = r.get("remote-address").filter(|s| !s.is_empty()) {
+                            if let Some(remote) = r.get("remote-address").filter(|s| !s.is_empty())
+                            {
                                 args.push("remote".into());
                                 args.push(remote.clone());
                             }
@@ -3504,7 +3527,10 @@ pub mod native {
                             Self::run_cmd_checked(ip, &refs)?;
                         }
                         if let Some(mtu) = r.get("mtu").filter(|s| !s.is_empty()) {
-                            Self::run_cmd_best_effort(ip, &["link", "set", "dev", name, "mtu", mtu]);
+                            Self::run_cmd_best_effort(
+                                ip,
+                                &["link", "set", "dev", name, "mtu", mtu],
+                            );
                         }
                         let state = if r.get("disabled").map(String::as_str) == Some("yes") {
                             "down"
@@ -3538,8 +3564,12 @@ pub mod native {
                             )?;
                         }
                         if let Some(slaves) = r.get("slaves").filter(|s| !s.is_empty()) {
-                            for slave in slaves.split(',').map(str::trim).filter(|s| !s.is_empty()) {
-                                Self::run_cmd_best_effort(ip, &["link", "set", "dev", slave, "down"]);
+                            for slave in slaves.split(',').map(str::trim).filter(|s| !s.is_empty())
+                            {
+                                Self::run_cmd_best_effort(
+                                    ip,
+                                    &["link", "set", "dev", slave, "down"],
+                                );
                                 Self::run_cmd_best_effort(
                                     ip,
                                     &["link", "set", "dev", slave, "master", name],
@@ -3548,7 +3578,10 @@ pub mod native {
                             }
                         }
                         if let Some(mtu) = r.get("mtu").filter(|s| !s.is_empty()) {
-                            Self::run_cmd_best_effort(ip, &["link", "set", "dev", name, "mtu", mtu]);
+                            Self::run_cmd_best_effort(
+                                ip,
+                                &["link", "set", "dev", name, "mtu", mtu],
+                            );
                         }
                         let state = if r.get("disabled").map(String::as_str) == Some("yes") {
                             "down"
@@ -3588,7 +3621,10 @@ pub mod native {
                             Self::run_cmd_checked(ip, &args)?;
                         }
                         if let Some(mtu) = r.get("mtu").filter(|s| !s.is_empty() && *s != "auto") {
-                            Self::run_cmd_best_effort(ip, &["link", "set", "dev", name, "mtu", mtu]);
+                            Self::run_cmd_best_effort(
+                                ip,
+                                &["link", "set", "dev", name, "mtu", mtu],
+                            );
                         }
                         let state = if r.get("disabled").map(String::as_str) == Some("yes") {
                             "down"
@@ -3737,7 +3773,10 @@ pub mod native {
                             Self::run_cmd_best_effort(ip, &refs);
                         }
                         if let Some(mtu) = r.get("mtu").filter(|s| !s.is_empty() && *s != "auto") {
-                            Self::run_cmd_best_effort(ip, &["link", "set", "dev", name, "mtu", mtu]);
+                            Self::run_cmd_best_effort(
+                                ip,
+                                &["link", "set", "dev", name, "mtu", mtu],
+                            );
                         }
                         let state = if r.get("disabled").map(String::as_str) == Some("yes") {
                             "down"
@@ -3907,18 +3946,7 @@ exit 0
         let pid_file = dhcp_pid_path(iface);
         match std::process::Command::new("udhcpc")
             .args([
-                "-b",
-                "-R",
-                "-i",
-                iface,
-                "-p",
-                &pid_file,
-                "-s",
-                &hook,
-                "-T",
-                "2",
-                "-t",
-                "3",
+                "-b", "-R", "-i", iface, "-p", &pid_file, "-s", &hook, "-T", "2", "-t", "3",
             ])
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())

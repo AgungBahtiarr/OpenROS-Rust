@@ -151,9 +151,15 @@ impl<B: SystemBackend> Engine<B> {
             revision: 1,
         };
         if restored {
-            e.record_log("system,info", "Configuration restored from persistent store");
+            e.record_log(
+                "system,info",
+                "Configuration restored from persistent store",
+            );
         } else {
-            e.record_log("system,info", "OpenROS-Rust engine initialized (default config)");
+            e.record_log(
+                "system,info",
+                "OpenROS-Rust engine initialized (default config)",
+            );
         }
         Ok(e)
     }
@@ -542,8 +548,7 @@ impl<B: SystemBackend> Engine<B> {
             .find(|r| r.get("name").map(String::as_str) == Some(actor))
         else {
             // Default `admin` or unseeded mock unit tests
-            return actor == "admin"
-                || (self.backend.backend_name() == "mock" && users.is_empty());
+            return actor == "admin" || (self.backend.backend_name() == "mock" && users.is_empty());
         };
         if matches!(
             user_row.get("disabled").map(String::as_str),
@@ -551,10 +556,7 @@ impl<B: SystemBackend> Engine<B> {
         ) {
             return false;
         }
-        let group_name = user_row
-            .get("group")
-            .map(String::as_str)
-            .unwrap_or("read");
+        let group_name = user_row.get("group").map(String::as_str).unwrap_or("read");
         if let Some(grp) = self
             .backend
             .list_generic("user/group")
@@ -925,9 +927,7 @@ impl<B: SystemBackend> Engine<B> {
                         let expanded_args = self.expand_find_expressions(menu, &args, actor)?;
                         self.dispatch(menu, &v, &expanded_args, actor)?
                     }
-                    ResolvedMenu::Schema(ref path) => {
-                        self.dispatch_schema_menu(path, &v, &args)?
-                    }
+                    ResolvedMenu::Schema(ref path) => self.dispatch_schema_menu(path, &v, &args)?,
                 };
 
                 if is_mutation {
@@ -987,7 +987,10 @@ impl<B: SystemBackend> Engine<B> {
                         && is_qos_related
                         && let Err(qos_err) = apply_qos_from_snapshot(&self.backend.snapshot())
                     {
-                        self.record_log("system,warning", format!("QoS tc apply warning: {qos_err}"));
+                        self.record_log(
+                            "system,warning",
+                            format!("QoS tc apply warning: {qos_err}"),
+                        );
                     }
                     if let Some(snap) = before {
                         self.history.record_before(line.trim(), snap);
@@ -1150,9 +1153,8 @@ impl<B: SystemBackend> Engine<B> {
                     for (k, v) in kv {
                         merged.insert(k, v);
                     }
-                    let parsed = openros_firewall::conntrack::ConntrackSettings::from_row(Some(
-                        &merged,
-                    ));
+                    let parsed =
+                        openros_firewall::conntrack::ConntrackSettings::from_row(Some(&merged));
                     let normalized = parsed.to_row();
                     self.set_generic_singleton(path, normalized)?;
                     if live {
@@ -1166,7 +1168,9 @@ impl<B: SystemBackend> Engine<B> {
         match verb {
             "print" => {
                 let rows = self.backend.list_generic(path);
-                let mut lines = vec![format!("Flags: X - DISABLED (/{path} [RouterOS 7.24.8 schema])")];
+                let mut lines = vec![format!(
+                    "Flags: X - DISABLED (/{path} [RouterOS 7.24.8 schema])"
+                )];
                 for (i, r) in rows.iter().enumerate() {
                     let flag = if r.get("disabled").map(String::as_str) == Some("yes") {
                         "X"
@@ -1252,7 +1256,8 @@ impl<B: SystemBackend> Engine<B> {
                 .map(|b| (true, b))
                 .unwrap_or((false, raw_src.as_str()));
             if let Some((ip_s, pfx_s)) = body.split_once('/') {
-                if let (Ok(ip), Ok(pfx)) = (ip_s.parse::<std::net::Ipv4Addr>(), pfx_s.parse::<u8>()) {
+                if let (Ok(ip), Ok(pfx)) = (ip_s.parse::<std::net::Ipv4Addr>(), pfx_s.parse::<u8>())
+                {
                     let mask = if pfx == 0 {
                         0u32
                     } else if pfx >= 32 {
@@ -1281,7 +1286,8 @@ impl<B: SystemBackend> Engine<B> {
                 .map(|b| (true, b))
                 .unwrap_or((false, raw_dst.as_str()));
             if let Some((ip_s, pfx_s)) = body.split_once('/') {
-                if let (Ok(ip), Ok(pfx)) = (ip_s.parse::<std::net::Ipv4Addr>(), pfx_s.parse::<u8>()) {
+                if let (Ok(ip), Ok(pfx)) = (ip_s.parse::<std::net::Ipv4Addr>(), pfx_s.parse::<u8>())
+                {
                     let mask = if pfx == 0 {
                         0u32
                     } else if pfx >= 32 {
@@ -1728,9 +1734,9 @@ impl<B: SystemBackend> Engine<B> {
         if raw_tokens.is_empty() && allow_kv_match && !kv.is_empty() {
             let mut matched = Vec::new();
             for (idx, row) in rows.iter().enumerate() {
-                let ok = kv.iter().all(|(k, v)| {
-                    row.get(k).map(String::as_str).unwrap_or("") == v
-                });
+                let ok = kv
+                    .iter()
+                    .all(|(k, v)| row.get(k).map(String::as_str).unwrap_or("") == v);
                 if ok {
                     matched.push(
                         row.get(".id")
@@ -1942,8 +1948,9 @@ impl<B: SystemBackend> Engine<B> {
                     row.insert("gmt-offset".into(), openros_sys::format_utc_offset(off));
                 }
                 if let Some(off_s) = kv.get("gmt-offset").or_else(|| kv.get("time-zone")) {
-                    let off = openros_sys::parse_utc_offset(off_s)
-                        .ok_or_else(|| format!("invalid timezone offset '{off_s}' (expected +HH:MM)"))?;
+                    let off = openros_sys::parse_utc_offset(off_s).ok_or_else(|| {
+                        format!("invalid timezone offset '{off_s}' (expected +HH:MM)")
+                    })?;
                     row.insert("gmt-offset".into(), openros_sys::format_utc_offset(off));
                     if !kv.contains_key("time-zone-name") {
                         row.insert("time-zone-name".into(), "manual".into());
@@ -2006,10 +2013,7 @@ impl<B: SystemBackend> Engine<B> {
                     .into_iter()
                     .next()
                     .unwrap_or_default();
-                let enabled = saved
-                    .get("enabled")
-                    .cloned()
-                    .unwrap_or_else(|| "no".into());
+                let enabled = saved.get("enabled").cloned().unwrap_or_else(|| "no".into());
                 let broadcast = saved
                     .get("broadcast")
                     .cloned()
@@ -2470,7 +2474,10 @@ impl<B: SystemBackend> Engine<B> {
                         fp = format!("mock-sha256-{name}");
                     }
                     let mut upd = BTreeMap::new();
-                    upd.insert("ca".into(), if ca_name.is_none() { "yes" } else { "no" }.into());
+                    upd.insert(
+                        "ca".into(),
+                        if ca_name.is_none() { "yes" } else { "no" }.into(),
+                    );
                     upd.insert("trusted".into(), "yes".into());
                     upd.insert("signed".into(), "yes".into());
                     upd.insert("fingerprint".into(), fp);
@@ -2496,7 +2503,9 @@ impl<B: SystemBackend> Engine<B> {
                         let _ = std::fs::copy(&src, &dst);
                     }
                 }
-                Ok(CommandOutput::message("Certificate exported to /rw/files.\n"))
+                Ok(CommandOutput::message(
+                    "Certificate exported to /rw/files.\n",
+                ))
             }
             ("user/active", "print") => {
                 let mut rows = Vec::new();
@@ -2552,7 +2561,11 @@ impl<B: SystemBackend> Engine<B> {
             }
             ("ip/dns/adlist", "reload") => {
                 let rows = self.backend.list_generic("ip/dns/adlist");
-                let stats = reload_adlists(&rows, &self.files_dir, self.backend.backend_name() == "mock")?;
+                let stats = reload_adlists(
+                    &rows,
+                    &self.files_dir,
+                    self.backend.backend_name() == "mock",
+                )?;
                 for (id, name_count) in stats {
                     let mut upd = BTreeMap::new();
                     upd.insert("name-count".into(), name_count.to_string());
@@ -2885,7 +2898,10 @@ impl<B: SystemBackend> Engine<B> {
             }
             ("tool/e-mail", "send") => {
                 let to = kv.get("to").ok_or("missing parameter 'to'")?;
-                let subject = kv.get("subject").map(String::as_str).unwrap_or("OpenROS-Rust");
+                let subject = kv
+                    .get("subject")
+                    .map(String::as_str)
+                    .unwrap_or("OpenROS-Rust");
                 let body = kv.get("body").map(String::as_str).unwrap_or("");
                 let saved = self
                     .backend
@@ -2909,7 +2925,8 @@ impl<B: SystemBackend> Engine<B> {
                         "Simulated e-mail to {to} via {server}:{port}\n"
                     )));
                 }
-                let mail_payload = format!("From: {from}\r\nTo: {to}\r\nSubject: {subject}\r\n\r\n{body}\r\n");
+                let mail_payload =
+                    format!("From: {from}\r\nTo: {to}\r\nSubject: {subject}\r\n\r\n{body}\r\n");
                 let tmp = "/run/openros-mail.eml";
                 let _ = std::fs::write(tmp, mail_payload);
                 let out = std::process::Command::new("curl")
@@ -2940,10 +2957,7 @@ impl<B: SystemBackend> Engine<B> {
                     .get("address")
                     .or_else(|| positional.first())
                     .ok_or("usage: /tool bandwidth-test address=<ip> [port=5201] [duration=3]")?;
-                let port: u16 = kv
-                    .get("port")
-                    .and_then(|s| s.parse().ok())
-                    .unwrap_or(80);
+                let port: u16 = kv.get("port").and_then(|s| s.parse().ok()).unwrap_or(80);
                 let duration_s: u64 = kv
                     .get("duration")
                     .and_then(|s| s.parse().ok())
@@ -2984,7 +2998,10 @@ impl<B: SystemBackend> Engine<B> {
                     return Ok(CommandOutput::message("Rebooting (mock)...\n"));
                 }
                 let _ = self.persist_if_enabled();
-                self.record_log("system,warning", format!("system reboot initiated by {actor}"));
+                self.record_log(
+                    "system,warning",
+                    format!("system reboot initiated by {actor}"),
+                );
                 trigger_linux_power(true);
                 Ok(CommandOutput::message("System is rebooting...\n"))
             }
@@ -2993,7 +3010,10 @@ impl<B: SystemBackend> Engine<B> {
                     return Ok(CommandOutput::message("Shutting down (mock)...\n"));
                 }
                 let _ = self.persist_if_enabled();
-                self.record_log("system,warning", format!("system shutdown initiated by {actor}"));
+                self.record_log(
+                    "system,warning",
+                    format!("system shutdown initiated by {actor}"),
+                );
                 trigger_linux_power(false);
                 Ok(CommandOutput::message("System is shutting down...\n"))
             }
@@ -3028,8 +3048,14 @@ impl<B: SystemBackend> Engine<B> {
                     row.insert("name".into(), p.name.clone());
                     row.insert("version".into(), p.version.clone());
                     row.insert("size".into(), size_str);
-                    row.insert("disabled".into(), if p.disabled { "true" } else { "false" }.into());
-                    row.insert("installed".into(), if p.installed { "true" } else { "false" }.into());
+                    row.insert(
+                        "disabled".into(),
+                        if p.disabled { "true" } else { "false" }.into(),
+                    );
+                    row.insert(
+                        "installed".into(),
+                        if p.installed { "true" } else { "false" }.into(),
+                    );
                     row.insert("scheduled".into(), p.scheduled.clone());
                     row.insert("bundle".into(), bundle_str.into());
                     rows.push(row);
@@ -3065,7 +3091,9 @@ impl<B: SystemBackend> Engine<B> {
                     positional.clone()
                 };
                 if raw_targets.is_empty() {
-                    return Err(format!("usage: /system package {verb} <package-name|number>"));
+                    return Err(format!(
+                        "usage: /system package {verb} <package-name|number>"
+                    ));
                 }
                 let mut msgs = Vec::new();
                 for tok in raw_targets {
@@ -3297,7 +3325,11 @@ impl<B: SystemBackend> Engine<B> {
                 let mode = saved.get("mode").map(String::as_str).unwrap_or("http");
                 let cfg_path = proxy_lb::config_path_for(&self.files_dir);
                 let st = if self.backend.backend_name() == "mock" {
-                    if enabled == "yes" { "running (mock)".into() } else { "stopped".into() }
+                    if enabled == "yes" {
+                        "running (mock)".into()
+                    } else {
+                        "stopped".into()
+                    }
                 } else {
                     proxy_lb::status_summary()
                 };
@@ -3366,18 +3398,29 @@ impl<B: SystemBackend> Engine<B> {
                 } else {
                     format!("{}\n", proxy_lb::write_and_reload(&path, &cfg, en)?)
                 };
-                self.record_log("system,info", format!("{actor}: proxy-lb apply: {}", msg.trim()));
+                self.record_log(
+                    "system,info",
+                    format!("{actor}: proxy-lb apply: {}", msg.trim()),
+                );
                 Ok(CommandOutput::message(msg))
             }
             ("tool/proxy-lb/frontend", "add") => {
                 let name = kv.get("name").ok_or("missing parameter 'name'")?.clone();
                 let mut fields = kv.clone();
                 fields.insert("name".into(), name);
-                fields.entry("bind-address".into()).or_insert_with(|| "*".into());
-                fields.entry("bind-port".into()).or_insert_with(|| "8080".into());
+                fields
+                    .entry("bind-address".into())
+                    .or_insert_with(|| "*".into());
+                fields
+                    .entry("bind-port".into())
+                    .or_insert_with(|| "8080".into());
                 fields.entry("mode".into()).or_insert_with(|| "http".into());
-                fields.entry("default-backend".into()).or_insert_with(String::new);
-                fields.entry("disabled".into()).or_insert_with(|| "no".into());
+                fields
+                    .entry("default-backend".into())
+                    .or_insert_with(String::new);
+                fields
+                    .entry("disabled".into())
+                    .or_insert_with(|| "no".into());
                 let id = self.backend.add_generic("tool/proxy-lb/frontend", fields)?;
                 Ok(ret_output(id))
             }
@@ -3386,10 +3429,14 @@ impl<B: SystemBackend> Engine<B> {
                 let mut fields = kv.clone();
                 fields.insert("name".into(), name);
                 fields.entry("mode".into()).or_insert_with(|| "http".into());
-                fields.entry("balance".into()).or_insert_with(|| "roundrobin".into());
+                fields
+                    .entry("balance".into())
+                    .or_insert_with(|| "roundrobin".into());
                 fields.entry("servers".into()).or_insert_with(String::new);
                 fields.entry("check".into()).or_insert_with(|| "yes".into());
-                fields.entry("disabled".into()).or_insert_with(|| "no".into());
+                fields
+                    .entry("disabled".into())
+                    .or_insert_with(|| "no".into());
                 let id = self.backend.add_generic("tool/proxy-lb/backend", fields)?;
                 Ok(ret_output(id))
             }
@@ -3414,7 +3461,11 @@ impl<B: SystemBackend> Engine<B> {
                         size_str,
                         if d.fs.is_empty() { "-" } else { &d.fs },
                         if d.label.is_empty() { "-" } else { &d.label },
-                        if d.mount_point.is_empty() { "-" } else { &d.mount_point },
+                        if d.mount_point.is_empty() {
+                            "-"
+                        } else {
+                            &d.mount_point
+                        },
                         d.model,
                     ));
                     let mut row = BTreeMap::new();
@@ -3448,7 +3499,9 @@ impl<B: SystemBackend> Engine<B> {
                 self.bump_revision();
                 self.persist_if_enabled()?;
                 self.record_log("system,warning", format!("configuration reset by {actor}"));
-                Ok(CommandOutput::message("Configuration reset to factory defaults.\n"))
+                Ok(CommandOutput::message(
+                    "Configuration reset to factory defaults.\n",
+                ))
             }
             ("system/backup", "save") => {
                 let raw_name = kv
@@ -3690,7 +3743,8 @@ impl<B: SystemBackend> Engine<B> {
                 let mut rows = Vec::new();
                 let mut lines = vec![
                     "Flags: R - RUNNING; X - DISABLED".to_string(),
-                    " #    NAME      TYPE   MTU   MAC-ADDRESS        RX-BYTE     TX-BYTE     LINK".to_string(),
+                    " #    NAME      TYPE   MTU   MAC-ADDRESS        RX-BYTE     TX-BYTE     LINK"
+                        .to_string(),
                 ];
                 for (i, iface) in ifaces.iter().enumerate() {
                     let mut flags = String::new();
@@ -3703,7 +3757,15 @@ impl<B: SystemBackend> Engine<B> {
                     let (rx_b, tx_b, link_info) = read_iface_runtime_stats(&iface.name);
                     lines.push(format!(
                         " {:<2} {:<2} {:<9} {:<6} {:<5} {:<18} {:<11} {:<11} {}",
-                        i, flags, iface.name, iface.kind, iface.mtu, iface.mac, rx_b, tx_b, link_info
+                        i,
+                        flags,
+                        iface.name,
+                        iface.kind,
+                        iface.mtu,
+                        iface.mac,
+                        rx_b,
+                        tx_b,
+                        link_info
                     ));
                     let mut row = BTreeMap::new();
                     row.insert("name".into(), iface.name.clone());
@@ -3838,16 +3900,14 @@ impl<B: SystemBackend> Engine<B> {
                     ingress_filtering: kv
                         .get("ingress-filtering")
                         .map(|v| {
-                            Value::parse_bool(v)
-                                .ok_or_else(|| format!("invalid boolean '{v}'"))
+                            Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
                         })
                         .transpose()?,
                     protocol_mode: kv.get("protocol-mode").cloned(),
                     igmp_snooping: kv
                         .get("igmp-snooping")
                         .map(|v| {
-                            Value::parse_bool(v)
-                                .ok_or_else(|| format!("invalid boolean '{v}'"))
+                            Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
                         })
                         .transpose()?,
                     ..Default::default()
@@ -3892,8 +3952,7 @@ impl<B: SystemBackend> Engine<B> {
                     vlan_filtering: kv
                         .get("vlan-filtering")
                         .map(|v| {
-                            Value::parse_bool(v)
-                                .ok_or_else(|| format!("invalid boolean '{v}'"))
+                            Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
                         })
                         .transpose()?,
                     pvid: kv
@@ -3904,23 +3963,20 @@ impl<B: SystemBackend> Engine<B> {
                     ingress_filtering: kv
                         .get("ingress-filtering")
                         .map(|v| {
-                            Value::parse_bool(v)
-                                .ok_or_else(|| format!("invalid boolean '{v}'"))
+                            Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
                         })
                         .transpose()?,
                     protocol_mode: kv.get("protocol-mode").cloned(),
                     igmp_snooping: kv
                         .get("igmp-snooping")
                         .map(|v| {
-                            Value::parse_bool(v)
-                                .ok_or_else(|| format!("invalid boolean '{v}'"))
+                            Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
                         })
                         .transpose()?,
                     disabled: kv
                         .get("disabled")
                         .map(|v| {
-                            Value::parse_bool(v)
-                                .ok_or_else(|| format!("invalid boolean '{v}'"))
+                            Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
                         })
                         .transpose()?,
                     comment: kv.get("comment").cloned(),
@@ -4014,7 +4070,10 @@ impl<B: SystemBackend> Engine<B> {
                 })
             }
             ("interface/bridge/port", "add") => {
-                let bridge = kv.get("bridge").ok_or("missing parameter 'bridge'")?.clone();
+                let bridge = kv
+                    .get("bridge")
+                    .ok_or("missing parameter 'bridge'")?
+                    .clone();
                 let interface = kv
                     .get("interface")
                     .ok_or("missing parameter 'interface'")?
@@ -4033,15 +4092,13 @@ impl<B: SystemBackend> Engine<B> {
                     ingress_filtering: kv
                         .get("ingress-filtering")
                         .map(|v| {
-                            Value::parse_bool(v)
-                                .ok_or_else(|| format!("invalid boolean '{v}'"))
+                            Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
                         })
                         .transpose()?,
                     disabled: kv
                         .get("disabled")
                         .map(|v| {
-                            Value::parse_bool(v)
-                                .ok_or_else(|| format!("invalid boolean '{v}'"))
+                            Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
                         })
                         .transpose()?,
                     ..Default::default()
@@ -4086,15 +4143,13 @@ impl<B: SystemBackend> Engine<B> {
                     ingress_filtering: kv
                         .get("ingress-filtering")
                         .map(|v| {
-                            Value::parse_bool(v)
-                                .ok_or_else(|| format!("invalid boolean '{v}'"))
+                            Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
                         })
                         .transpose()?,
                     disabled: kv
                         .get("disabled")
                         .map(|v| {
-                            Value::parse_bool(v)
-                                .ok_or_else(|| format!("invalid boolean '{v}'"))
+                            Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
                         })
                         .transpose()?,
                     comment: kv.get("comment").cloned(),
@@ -4256,8 +4311,7 @@ impl<B: SystemBackend> Engine<B> {
                     disabled: kv
                         .get("disabled")
                         .map(|v| {
-                            Value::parse_bool(v)
-                                .ok_or_else(|| format!("invalid boolean '{v}'"))
+                            Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
                         })
                         .transpose()?,
                     comment: kv.get("comment").cloned(),
@@ -4631,10 +4685,7 @@ impl<B: SystemBackend> Engine<B> {
                     .transpose()?;
                 let disabled = kv
                     .get("disabled")
-                    .map(|v| {
-                        Value::parse_bool(v)
-                            .ok_or_else(|| format!("invalid boolean '{v}'"))
-                    })
+                    .map(|v| Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'")))
                     .transpose()?;
                 let comment = kv.get("comment").cloned();
                 for t in targets {
@@ -4747,9 +4798,7 @@ impl<B: SystemBackend> Engine<B> {
                     .clone();
                 let disabled = kv
                     .get("disabled")
-                    .map(|v| {
-                        Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
-                    })
+                    .map(|v| Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'")))
                     .transpose()?
                     .unwrap_or(false);
                 let comment = kv.get("comment").cloned().unwrap_or_default();
@@ -4861,9 +4910,7 @@ impl<B: SystemBackend> Engine<B> {
                     .clone();
                 let disabled = kv
                     .get("disabled")
-                    .map(|v| {
-                        Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
-                    })
+                    .map(|v| Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'")))
                     .transpose()?
                     .unwrap_or(false);
                 let comment = kv.get("comment").cloned().unwrap_or_default();
@@ -4879,8 +4926,7 @@ impl<B: SystemBackend> Engine<B> {
                 let cur = if let Ok(idx) = sel.parse::<usize>() {
                     list.get(idx).cloned()
                 } else {
-                    list.into_iter()
-                        .find(|a| a.id == *sel || a.address == *sel)
+                    list.into_iter().find(|a| a.id == *sel || a.address == *sel)
                 }
                 .ok_or_else(|| format!("no such ipv6 address '{sel}'"))?;
                 let new_addr = kv
@@ -4970,9 +5016,7 @@ impl<B: SystemBackend> Engine<B> {
                     .unwrap_or(1);
                 let disabled = kv
                     .get("disabled")
-                    .map(|v| {
-                        Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
-                    })
+                    .map(|v| Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'")))
                     .transpose()?
                     .unwrap_or(false);
                 let comment = kv.get("comment").cloned().unwrap_or_default();
@@ -5078,9 +5122,7 @@ impl<B: SystemBackend> Engine<B> {
                 let comment = kv.get("comment").cloned().unwrap_or_default();
                 let disabled = kv
                     .get("disabled")
-                    .map(|v| {
-                        Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
-                    })
+                    .map(|v| Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'")))
                     .transpose()?
                     .unwrap_or(false);
                 let place_before = kv.get("place-before").cloned();
@@ -5120,9 +5162,7 @@ impl<B: SystemBackend> Engine<B> {
                 let comment = kv.get("comment").cloned();
                 let disabled = kv
                     .get("disabled")
-                    .map(|v| {
-                        Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
-                    })
+                    .map(|v| Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'")))
                     .transpose()?;
                 let mut params = kv.clone();
                 for k in ["numbers", ".id", "chain", "action", "comment", "disabled"] {
@@ -5264,9 +5304,7 @@ impl<B: SystemBackend> Engine<B> {
                     .clone();
                 let disabled = kv
                     .get("disabled")
-                    .map(|v| {
-                        Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
-                    })
+                    .map(|v| Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'")))
                     .transpose()?
                     .unwrap_or(false);
                 let comment = kv.get("comment").cloned().unwrap_or_default();
@@ -5439,9 +5477,7 @@ impl<B: SystemBackend> Engine<B> {
                     .unwrap_or(true);
                 let disabled = kv
                     .get("disabled")
-                    .map(|v| {
-                        Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
-                    })
+                    .map(|v| Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'")))
                     .transpose()?
                     .unwrap_or(false);
                 let comment = kv.get("comment").cloned().unwrap_or_default();
@@ -5459,21 +5495,15 @@ impl<B: SystemBackend> Engine<B> {
                 let targets = self.resolve_targets(&positional, &kv, &printed.rows, false)?;
                 let add_default_route = kv
                     .get("add-default-route")
-                    .map(|v| {
-                        Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
-                    })
+                    .map(|v| Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'")))
                     .transpose()?;
                 let use_peer_dns = kv
                     .get("use-peer-dns")
-                    .map(|v| {
-                        Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
-                    })
+                    .map(|v| Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'")))
                     .transpose()?;
                 let disabled = kv
                     .get("disabled")
-                    .map(|v| {
-                        Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
-                    })
+                    .map(|v| Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'")))
                     .transpose()?;
                 let comment = kv.get("comment").cloned();
                 for t in targets {
@@ -5849,9 +5879,7 @@ impl<B: SystemBackend> Engine<B> {
                     .unwrap_or_else(|| if address.contains(':') { "AAAA" } else { "A" }.into());
                 let disabled = kv
                     .get("disabled")
-                    .map(|v| {
-                        Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
-                    })
+                    .map(|v| Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'")))
                     .transpose()?
                     .unwrap_or(false);
                 let comment = kv.get("comment").cloned().unwrap_or_default();
@@ -5868,9 +5896,7 @@ impl<B: SystemBackend> Engine<B> {
                 let address = kv.get("address").cloned();
                 let disabled = kv
                     .get("disabled")
-                    .map(|v| {
-                        Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'"))
-                    })
+                    .map(|v| Value::parse_bool(v).ok_or_else(|| format!("invalid boolean '{v}'")))
                     .transpose()?;
                 let comment = kv.get("comment").cloned();
                 self.backend
@@ -5947,7 +5973,10 @@ impl<B: SystemBackend> Engine<B> {
                     let name = r.get("name").map(String::as_str).unwrap_or("");
                     let group = r.get("group").map(String::as_str).unwrap_or("");
                     let comment = r.get("comment").map(String::as_str).unwrap_or("");
-                    lines.push(format!(" {:<2} {} {:<13} {:<13} {}", i, flag, name, group, comment));
+                    lines.push(format!(
+                        " {:<2} {} {:<13} {:<13} {}",
+                        i, flag, name, group, comment
+                    ));
                     let mut sanitized = r.clone();
                     sanitized.remove("password");
                     rows.push(sanitized);
@@ -6050,7 +6079,11 @@ impl<B: SystemBackend> Engine<B> {
                     .get("policy")
                     .ok_or("missing parameter 'policy'")?
                     .clone();
-                for tok in policy_raw.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                for tok in policy_raw
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
                     openros_auth::Policy::parse(tok)?;
                 }
                 let mut fields = BTreeMap::new();
@@ -6079,7 +6112,10 @@ impl<B: SystemBackend> Engine<B> {
                     let name = r.get("name").map(String::as_str).unwrap_or("");
                     let port = r.get("port").map(String::as_str).unwrap_or("");
                     let addr = r.get("address").map(String::as_str).unwrap_or("");
-                    lines.push(format!(" {:<2} {} {:<9} {:<6} {}", i, flag, name, port, addr));
+                    lines.push(format!(
+                        " {:<2} {} {:<9} {:<6} {}",
+                        i, flag, name, port, addr
+                    ));
                 }
                 Ok(CommandOutput {
                     text: format!("{}\n", lines.join("\n")),
@@ -6105,7 +6141,8 @@ impl<B: SystemBackend> Engine<B> {
                     updates.insert("disabled".into(), if b { "yes" } else { "no" }.into());
                 }
                 for t in targets {
-                    self.backend.set_generic("ip/service", &t, updates.clone())?;
+                    self.backend
+                        .set_generic("ip/service", &t, updates.clone())?;
                 }
                 Ok(CommandOutput::empty())
             }
@@ -6128,7 +6165,10 @@ impl<B: SystemBackend> Engine<B> {
                     let port = r.get("listen-port").map(String::as_str).unwrap_or("13231");
                     let mtu = r.get("mtu").map(String::as_str).unwrap_or("1420");
                     let pubk = r.get("public-key").map(String::as_str).unwrap_or("");
-                    lines.push(format!(" {:<2} {} {:<11} {:<12} {:<5} {}", i, flag, name, port, mtu, pubk));
+                    lines.push(format!(
+                        " {:<2} {} {:<11} {:<12} {:<5} {}",
+                        i, flag, name, port, mtu, pubk
+                    ));
                     let mut sanitized = r.clone();
                     sanitized.remove("private-key");
                     rows.push(sanitized);
@@ -6186,7 +6226,11 @@ impl<B: SystemBackend> Engine<B> {
                 fields.insert("public-key".into(), pub_k);
                 fields.insert(
                     "disabled".into(),
-                    if kv.get("disabled").and_then(|v| Value::parse_bool(v)).unwrap_or(false) {
+                    if kv
+                        .get("disabled")
+                        .and_then(|v| Value::parse_bool(v))
+                        .unwrap_or(false)
+                    {
                         "yes"
                     } else {
                         "no"
@@ -6285,10 +6329,7 @@ impl<B: SystemBackend> Engine<B> {
                     .trim()
                     .to_string();
                 openros_vpn::validate_wireguard_key(&public_key)?;
-                let allowed = kv
-                    .get("allowed-address")
-                    .cloned()
-                    .unwrap_or_default();
+                let allowed = kv.get("allowed-address").cloned().unwrap_or_default();
                 for cidr in allowed.split(',').map(str::trim).filter(|s| !s.is_empty()) {
                     if Value::parse_cidr(cidr).is_none() {
                         return Err(format!("invalid CIDR in allowed-address: '{cidr}'"));
@@ -6301,9 +6342,13 @@ impl<B: SystemBackend> Engine<B> {
                     let b = Value::parse_bool(dis).unwrap_or(false);
                     fields.insert("disabled".into(), if b { "yes" } else { "no" }.into());
                 } else {
-                    fields.entry("disabled".into()).or_insert_with(|| "no".into());
+                    fields
+                        .entry("disabled".into())
+                        .or_insert_with(|| "no".into());
                 }
-                let id = self.backend.add_generic("interface/wireguard/peers", fields)?;
+                let id = self
+                    .backend
+                    .add_generic("interface/wireguard/peers", fields)?;
                 Ok(ret_output(id))
             }
             ("interface/wireguard/peers", "set") => {
@@ -6313,7 +6358,8 @@ impl<B: SystemBackend> Engine<B> {
                 updates.remove("numbers");
                 if let Some(priv_k) = updates.get("private-key").cloned() {
                     if priv_k.eq_ignore_ascii_case("auto") {
-                        let (gen_priv, gen_pub) = openros_vpn::generate_wireguard_keypair("wg-peer");
+                        let (gen_priv, gen_pub) =
+                            openros_vpn::generate_wireguard_keypair("wg-peer");
                         updates.insert("private-key".into(), gen_priv);
                         if !updates.contains_key("public-key") {
                             updates.insert("public-key".into(), gen_pub);
@@ -6371,7 +6417,9 @@ impl<B: SystemBackend> Engine<B> {
                 fields.insert("vni".into(), vni.to_string());
                 fields.entry("port".into()).or_insert_with(|| "8472".into());
                 fields.entry("mtu".into()).or_insert_with(|| "1450".into());
-                fields.entry("disabled".into()).or_insert_with(|| "no".into());
+                fields
+                    .entry("disabled".into())
+                    .or_insert_with(|| "no".into());
                 let id = self.backend.add_generic("interface/vxlan", fields)?;
                 Ok(ret_output(id))
             }
@@ -6397,7 +6445,9 @@ impl<B: SystemBackend> Engine<B> {
                 fields.insert("name".into(), name);
                 fields.insert("mode".into(), mode);
                 fields.entry("mtu".into()).or_insert_with(|| "1500".into());
-                fields.entry("disabled".into()).or_insert_with(|| "no".into());
+                fields
+                    .entry("disabled".into())
+                    .or_insert_with(|| "no".into());
                 let id = self.backend.add_generic("interface/bonding", fields)?;
                 Ok(ret_output(id))
             }
@@ -6419,12 +6469,18 @@ impl<B: SystemBackend> Engine<B> {
                 fields.insert("name".into(), name);
                 fields.insert("interface".into(), interface);
                 fields.insert("vrid".into(), vrid.to_string());
-                fields.entry("priority".into()).or_insert_with(|| "100".into());
-                fields.entry("interval".into()).or_insert_with(|| "1s".into());
+                fields
+                    .entry("priority".into())
+                    .or_insert_with(|| "100".into());
+                fields
+                    .entry("interval".into())
+                    .or_insert_with(|| "1s".into());
                 fields
                     .entry("preemption-mode".into())
                     .or_insert_with(|| "yes".into());
-                fields.entry("disabled".into()).or_insert_with(|| "no".into());
+                fields
+                    .entry("disabled".into())
+                    .or_insert_with(|| "no".into());
                 let id = self.backend.add_generic("interface/vrrp", fields)?;
                 Ok(ret_output(id))
             }
@@ -6454,7 +6510,9 @@ impl<B: SystemBackend> Engine<B> {
                 fields
                     .entry("keepalive".into())
                     .or_insert_with(|| "10s,10".into());
-                fields.entry("disabled".into()).or_insert_with(|| "no".into());
+                fields
+                    .entry("disabled".into())
+                    .or_insert_with(|| "no".into());
                 let id = self.backend.add_generic("interface/eoip", fields)?;
                 Ok(ret_output(id))
             }
@@ -6476,14 +6534,18 @@ impl<B: SystemBackend> Engine<B> {
                 fields.insert("name".into(), name);
                 fields.insert("target".into(), target);
                 fields.insert("max-limit".into(), max_limit);
-                fields.entry("priority".into()).or_insert_with(|| "8/8".into());
+                fields
+                    .entry("priority".into())
+                    .or_insert_with(|| "8/8".into());
                 fields
                     .entry("queue".into())
                     .or_insert_with(|| "default-small/default-small".into());
                 fields
                     .entry("parent".into())
                     .or_insert_with(|| "none".into());
-                fields.entry("disabled".into()).or_insert_with(|| "no".into());
+                fields
+                    .entry("disabled".into())
+                    .or_insert_with(|| "no".into());
                 let id = self.backend.add_generic("queue/simple", fields)?;
                 Ok(ret_output(id))
             }
@@ -6502,11 +6564,15 @@ impl<B: SystemBackend> Engine<B> {
                 fields.insert("name".into(), name);
                 fields.insert("parent".into(), parent);
                 fields.insert("max-limit".into(), max_limit);
-                fields.entry("priority".into()).or_insert_with(|| "8".into());
+                fields
+                    .entry("priority".into())
+                    .or_insert_with(|| "8".into());
                 fields
                     .entry("queue".into())
                     .or_insert_with(|| "default-small".into());
-                fields.entry("disabled".into()).or_insert_with(|| "no".into());
+                fields
+                    .entry("disabled".into())
+                    .or_insert_with(|| "no".into());
                 let id = self.backend.add_generic("queue/tree", fields)?;
                 Ok(ret_output(id))
             }
@@ -6539,7 +6605,9 @@ impl<B: SystemBackend> Engine<B> {
                 fields
                     .entry("run-count".into())
                     .or_insert_with(|| "0".into());
-                fields.entry("disabled".into()).or_insert_with(|| "no".into());
+                fields
+                    .entry("disabled".into())
+                    .or_insert_with(|| "no".into());
                 let id = self.backend.add_generic("system/scheduler", fields)?;
                 Ok(ret_output(id))
             }
@@ -6555,7 +6623,10 @@ impl<B: SystemBackend> Engine<B> {
                 let servers = cur.get("servers").map(String::as_str).unwrap_or("");
                 let status = cur.get("status").map(String::as_str).unwrap_or("stopped");
                 let synced = cur.get("synced-server").map(String::as_str).unwrap_or("");
-                let offset = cur.get("system-offset").map(String::as_str).unwrap_or("0ms");
+                let offset = cur
+                    .get("system-offset")
+                    .map(String::as_str)
+                    .unwrap_or("0ms");
                 let mut row = BTreeMap::new();
                 row.insert("enabled".into(), enabled.into());
                 row.insert("mode".into(), mode.into());
@@ -6574,12 +6645,15 @@ impl<B: SystemBackend> Engine<B> {
                 let existing = self.backend.list_generic("system/ntp/client");
                 let mut fields = existing.into_iter().next().unwrap_or_default();
                 if let Some(en) = kv.get("enabled") {
-                    let b = Value::parse_bool(en)
-                        .ok_or_else(|| format!("invalid boolean '{en}'"))?;
+                    let b =
+                        Value::parse_bool(en).ok_or_else(|| format!("invalid boolean '{en}'"))?;
                     fields.insert("enabled".into(), if b { "yes" } else { "no" }.into());
                     if !b {
                         fields.insert("status".into(), "stopped".into());
-                    } else if fields.get("status").map(String::as_str).unwrap_or("stopped")
+                    } else if fields
+                        .get("status")
+                        .map(String::as_str)
+                        .unwrap_or("stopped")
                         == "stopped"
                     {
                         fields.insert("status".into(), "waiting".into());
@@ -6600,7 +6674,9 @@ impl<B: SystemBackend> Engine<B> {
                 if let Some(off) = kv.get("system-offset") {
                     fields.insert("system-offset".into(), off.clone());
                 }
-                fields.entry("enabled".into()).or_insert_with(|| "no".into());
+                fields
+                    .entry("enabled".into())
+                    .or_insert_with(|| "no".into());
                 fields
                     .entry("mode".into())
                     .or_insert_with(|| "unicast".into());
@@ -6686,7 +6762,8 @@ impl<B: SystemBackend> Engine<B> {
             ("ip/ipsec/active-peers", "print") => {
                 let rows = read_swanctl_active_peers();
                 let mut lines = vec![
-                    " #  ID              STATE         LOCAL-ADDRESS        REMOTE-ADDRESS".to_string(),
+                    " #  ID              STATE         LOCAL-ADDRESS        REMOTE-ADDRESS"
+                        .to_string(),
                 ];
                 for (i, r) in rows.iter().enumerate() {
                     lines.push(format!(
@@ -6706,7 +6783,8 @@ impl<B: SystemBackend> Engine<B> {
             ("ip/ipsec/installed-sa", "print") => {
                 let rows = read_xfrm_installed_sa();
                 let mut lines = vec![
-                    " #  SPI         STATE   SRC-ADDRESS      DST-ADDRESS      ENC-ALGORITHM".to_string(),
+                    " #  SPI         STATE   SRC-ADDRESS      DST-ADDRESS      ENC-ALGORITHM"
+                        .to_string(),
                 ];
                 for (i, r) in rows.iter().enumerate() {
                     lines.push(format!(
@@ -6853,7 +6931,8 @@ impl<B: SystemBackend> Engine<B> {
                     }
                 }
                 for t in targets {
-                    self.backend.set_generic("ppp/profile", &t, updates.clone())?;
+                    self.backend
+                        .set_generic("ppp/profile", &t, updates.clone())?;
                 }
                 Ok(CommandOutput::empty())
             }
@@ -6866,10 +6945,7 @@ impl<B: SystemBackend> Engine<B> {
                 if name.is_empty() {
                     return Err("secret name cannot be empty".into());
                 }
-                let service = kv
-                    .get("service")
-                    .cloned()
-                    .unwrap_or_else(|| "any".into());
+                let service = kv.get("service").cloned().unwrap_or_else(|| "any".into());
                 if !matches!(
                     service.as_str(),
                     "any" | "async" | "l2tp" | "ovpn" | "pppoe" | "pptp" | "sstp"
@@ -6899,7 +6975,9 @@ impl<B: SystemBackend> Engine<B> {
                 fields.insert("service".into(), service);
                 fields.insert("profile".into(), profile);
                 fields.entry("password".into()).or_insert_with(String::new);
-                fields.entry("disabled".into()).or_insert_with(|| "no".into());
+                fields
+                    .entry("disabled".into())
+                    .or_insert_with(|| "no".into());
                 let id = self.backend.add_generic("ppp/secret", fields)?;
                 Ok(ret_output(id))
             }
@@ -6930,7 +7008,8 @@ impl<B: SystemBackend> Engine<B> {
                     }
                 }
                 for t in targets {
-                    self.backend.set_generic("ppp/secret", &t, updates.clone())?;
+                    self.backend
+                        .set_generic("ppp/secret", &t, updates.clone())?;
                 }
                 Ok(CommandOutput::empty())
             }
@@ -6999,13 +7078,14 @@ impl<B: SystemBackend> Engine<B> {
                 Ok(CommandOutput::empty())
             }
             ("interface/ovpn-server/server", "add") => {
-                let name = kv
-                    .get("name")
-                    .cloned()
-                    .unwrap_or_else(|| {
-                        let n = self.backend.list_generic("interface/ovpn-server/server").len() + 1;
-                        format!("ovpn-server{n}")
-                    });
+                let name = kv.get("name").cloned().unwrap_or_else(|| {
+                    let n = self
+                        .backend
+                        .list_generic("interface/ovpn-server/server")
+                        .len()
+                        + 1;
+                    format!("ovpn-server{n}")
+                });
                 let dp = kv
                     .get("default-profile")
                     .cloned()
@@ -7044,7 +7124,9 @@ impl<B: SystemBackend> Engine<B> {
                 fields
                     .entry("tls-version".into())
                     .or_insert_with(|| "any".into());
-                fields.entry("auth".into()).or_insert_with(|| "sha256".into());
+                fields
+                    .entry("auth".into())
+                    .or_insert_with(|| "sha256".into());
                 fields
                     .entry("cipher".into())
                     .or_insert_with(|| "aes256-gcm".into());
@@ -7052,7 +7134,9 @@ impl<B: SystemBackend> Engine<B> {
                     .entry("redirect-gateway".into())
                     .or_insert_with(|| "disabled".into());
                 fields.entry("vrf".into()).or_insert_with(|| "main".into());
-                fields.entry("disabled".into()).or_insert_with(|| "no".into());
+                fields
+                    .entry("disabled".into())
+                    .or_insert_with(|| "no".into());
                 let id = self
                     .backend
                     .add_generic("interface/ovpn-server/server", fields)?;
@@ -7086,9 +7170,7 @@ impl<B: SystemBackend> Engine<B> {
                     updates
                         .entry("port".into())
                         .or_insert_with(|| "1194".into());
-                    updates
-                        .entry("mode".into())
-                        .or_insert_with(|| "ip".into());
+                    updates.entry("mode".into()).or_insert_with(|| "ip".into());
                     updates
                         .entry("protocol".into())
                         .or_insert_with(|| "tcp".into());
@@ -7102,30 +7184,35 @@ impl<B: SystemBackend> Engine<B> {
                         .add_generic("interface/ovpn-server/server", updates)?;
                     return Ok(CommandOutput::empty());
                 }
-                let targets = if positional.is_empty() && !kv.contains_key("numbers") && rows.len() == 1 {
-                    vec!["0".to_string()]
-                } else {
-                    self.resolve_targets(&positional, &kv, &rows, false)?
-                };
+                let targets =
+                    if positional.is_empty() && !kv.contains_key("numbers") && rows.len() == 1 {
+                        vec!["0".to_string()]
+                    } else {
+                        self.resolve_targets(&positional, &kv, &rows, false)?
+                    };
                 if let Some(en) = updates.remove("enabled")
                     && let Some(b) = Value::parse_bool(&en)
                 {
                     updates.insert("disabled".into(), if b { "no" } else { "yes" }.into());
                 }
                 for t in targets {
-                    self.backend
-                        .set_generic("interface/ovpn-server/server", &t, updates.clone())?;
+                    self.backend.set_generic(
+                        "interface/ovpn-server/server",
+                        &t,
+                        updates.clone(),
+                    )?;
                 }
                 Ok(CommandOutput::empty())
             }
             ("interface/pppoe-server/server", "add") => {
-                let service_name = kv
-                    .get("service-name")
-                    .cloned()
-                    .unwrap_or_else(|| {
-                        let n = self.backend.list_generic("interface/pppoe-server/server").len() + 1;
-                        format!("service{n}")
-                    });
+                let service_name = kv.get("service-name").cloned().unwrap_or_else(|| {
+                    let n = self
+                        .backend
+                        .list_generic("interface/pppoe-server/server")
+                        .len()
+                        + 1;
+                    format!("service{n}")
+                });
                 let interface = kv
                     .get("interface")
                     .ok_or("missing parameter 'interface'")?
@@ -7171,7 +7258,9 @@ impl<B: SystemBackend> Engine<B> {
                 fields
                     .entry("accept-untagged".into())
                     .or_insert_with(|| "yes".into());
-                fields.entry("disabled".into()).or_insert_with(|| "no".into());
+                fields
+                    .entry("disabled".into())
+                    .or_insert_with(|| "no".into());
                 let id = self
                     .backend
                     .add_generic("interface/pppoe-server/server", fields)?;
@@ -7196,7 +7285,9 @@ impl<B: SystemBackend> Engine<B> {
                 let installable: Vec<&openros_sys::BlockDiskInfo> =
                     disks.iter().filter(|d| !d.is_cdrom).collect();
                 if installable.is_empty() {
-                    text.push_str("  available-disks: none detected (attach a VirtIO/SATA/SCSI/NVMe disk)\n");
+                    text.push_str(
+                        "  available-disks: none detected (attach a VirtIO/SATA/SCSI/NVMe disk)\n",
+                    );
                 } else {
                     text.push_str("  available-disks:\n");
                     for d in &installable {
@@ -7479,9 +7570,9 @@ impl<B: SystemBackend> Engine<B> {
                 let _ = std::fs::create_dir_all("/mnt/persist/files");
                 let _ = std::fs::write("/mnt/persist/.openros-data", "OPENROS-DATA\n");
                 let snap = self.backend.snapshot();
-                let store = openros_store::ConfigStore::new(
-                    std::path::PathBuf::from("/mnt/persist/etc/openros/config.json"),
-                );
+                let store = openros_store::ConfigStore::new(std::path::PathBuf::from(
+                    "/mnt/persist/etc/openros/config.json",
+                ));
                 store.save(&snap)?;
                 if let Ok(rd) = std::fs::read_dir(&self.files_dir) {
                     for ent in rd.flatten() {
@@ -7530,7 +7621,9 @@ impl<B: SystemBackend> Engine<B> {
                 fields
                     .entry("use-peer-dns".into())
                     .or_insert_with(|| "yes".into());
-                fields.entry("disabled".into()).or_insert_with(|| "no".into());
+                fields
+                    .entry("disabled".into())
+                    .or_insert_with(|| "no".into());
                 let id = self.backend.add_generic("interface/pppoe-client", fields)?;
                 Ok(ret_output(id))
             }
@@ -7544,16 +7637,27 @@ impl<B: SystemBackend> Engine<B> {
                         .filter(|s| !s.is_empty())
                         .unwrap_or_else(|| def.to_string())
                 };
-                let saved = self.backend.list_generic("ip/settings").into_iter().next().unwrap_or_default();
+                let saved = self
+                    .backend
+                    .list_generic("ip/settings")
+                    .into_iter()
+                    .next()
+                    .unwrap_or_default();
                 let ip_fwd = if self.backend.backend_name() == "mock" {
-                    saved.get("ip-forward").cloned().unwrap_or_else(|| "yes".into())
+                    saved
+                        .get("ip-forward")
+                        .cloned()
+                        .unwrap_or_else(|| "yes".into())
                 } else if read_sys("/proc/sys/net/ipv4/ip_forward", "1") == "1" {
                     "yes".into()
                 } else {
                     "no".into()
                 };
                 let rp_filter = if self.backend.backend_name() == "mock" {
-                    saved.get("rp-filter").cloned().unwrap_or_else(|| "no".into())
+                    saved
+                        .get("rp-filter")
+                        .cloned()
+                        .unwrap_or_else(|| "no".into())
                 } else {
                     match read_sys("/proc/sys/net/ipv4/conf/all/rp_filter", "0").as_str() {
                         "1" => "strict".into(),
@@ -7562,21 +7666,30 @@ impl<B: SystemBackend> Engine<B> {
                     }
                 };
                 let tcp_syncookies = if self.backend.backend_name() == "mock" {
-                    saved.get("tcp-syncookies").cloned().unwrap_or_else(|| "no".into())
+                    saved
+                        .get("tcp-syncookies")
+                        .cloned()
+                        .unwrap_or_else(|| "no".into())
                 } else if read_sys("/proc/sys/net/ipv4/tcp_syncookies", "0") == "1" {
                     "yes".into()
                 } else {
                     "no".into()
                 };
                 let send_redirects = if self.backend.backend_name() == "mock" {
-                    saved.get("send-redirects").cloned().unwrap_or_else(|| "yes".into())
+                    saved
+                        .get("send-redirects")
+                        .cloned()
+                        .unwrap_or_else(|| "yes".into())
                 } else if read_sys("/proc/sys/net/ipv4/conf/all/send_redirects", "1") == "1" {
                     "yes".into()
                 } else {
                     "no".into()
                 };
                 let accept_redirects = if self.backend.backend_name() == "mock" {
-                    saved.get("accept-redirects").cloned().unwrap_or_else(|| "no".into())
+                    saved
+                        .get("accept-redirects")
+                        .cloned()
+                        .unwrap_or_else(|| "no".into())
                 } else if read_sys("/proc/sys/net/ipv4/conf/all/accept_redirects", "0") == "1" {
                     "yes".into()
                 } else {
@@ -7598,7 +7711,10 @@ impl<B: SystemBackend> Engine<B> {
             ("ip/settings", "set") => {
                 if self.backend.backend_name() != "mock" {
                     if let Some(v) = kv.get("ip-forward").and_then(|s| Value::parse_bool(s)) {
-                        let _ = std::fs::write("/proc/sys/net/ipv4/ip_forward", if v { "1\n" } else { "0\n" });
+                        let _ = std::fs::write(
+                            "/proc/sys/net/ipv4/ip_forward",
+                            if v { "1\n" } else { "0\n" },
+                        );
                     }
                     if let Some(v) = kv.get("rp-filter") {
                         let num = match v.as_str() {
@@ -7609,13 +7725,25 @@ impl<B: SystemBackend> Engine<B> {
                         let _ = std::fs::write("/proc/sys/net/ipv4/conf/all/rp_filter", num);
                     }
                     if let Some(v) = kv.get("tcp-syncookies").and_then(|s| Value::parse_bool(s)) {
-                        let _ = std::fs::write("/proc/sys/net/ipv4/tcp_syncookies", if v { "1\n" } else { "0\n" });
+                        let _ = std::fs::write(
+                            "/proc/sys/net/ipv4/tcp_syncookies",
+                            if v { "1\n" } else { "0\n" },
+                        );
                     }
                     if let Some(v) = kv.get("send-redirects").and_then(|s| Value::parse_bool(s)) {
-                        let _ = std::fs::write("/proc/sys/net/ipv4/conf/all/send_redirects", if v { "1\n" } else { "0\n" });
+                        let _ = std::fs::write(
+                            "/proc/sys/net/ipv4/conf/all/send_redirects",
+                            if v { "1\n" } else { "0\n" },
+                        );
                     }
-                    if let Some(v) = kv.get("accept-redirects").and_then(|s| Value::parse_bool(s)) {
-                        let _ = std::fs::write("/proc/sys/net/ipv4/conf/all/accept_redirects", if v { "1\n" } else { "0\n" });
+                    if let Some(v) = kv
+                        .get("accept-redirects")
+                        .and_then(|s| Value::parse_bool(s))
+                    {
+                        let _ = std::fs::write(
+                            "/proc/sys/net/ipv4/conf/all/accept_redirects",
+                            if v { "1\n" } else { "0\n" },
+                        );
                     }
                 }
                 let existing = self.backend.list_generic("ip/settings");
@@ -7634,16 +7762,27 @@ impl<B: SystemBackend> Engine<B> {
                         .filter(|s| !s.is_empty())
                         .unwrap_or_else(|| def.to_string())
                 };
-                let saved = self.backend.list_generic("ipv6/settings").into_iter().next().unwrap_or_default();
+                let saved = self
+                    .backend
+                    .list_generic("ipv6/settings")
+                    .into_iter()
+                    .next()
+                    .unwrap_or_default();
                 let forward = if self.backend.backend_name() == "mock" {
-                    saved.get("forward").cloned().unwrap_or_else(|| "yes".into())
+                    saved
+                        .get("forward")
+                        .cloned()
+                        .unwrap_or_else(|| "yes".into())
                 } else if read_sys("/proc/sys/net/ipv6/conf/all/forwarding", "1") == "1" {
                     "yes".into()
                 } else {
                     "no".into()
                 };
                 let accept_ra = if self.backend.backend_name() == "mock" {
-                    saved.get("accept-router-advertisements").cloned().unwrap_or_else(|| "yes".into())
+                    saved
+                        .get("accept-router-advertisements")
+                        .cloned()
+                        .unwrap_or_else(|| "yes".into())
                 } else {
                     match read_sys("/proc/sys/net/ipv6/conf/all/accept_ra", "1").as_str() {
                         "0" => "no".into(),
@@ -7652,7 +7791,10 @@ impl<B: SystemBackend> Engine<B> {
                     }
                 };
                 let disable_ipv6 = if self.backend.backend_name() == "mock" {
-                    saved.get("disable-ipv6").cloned().unwrap_or_else(|| "no".into())
+                    saved
+                        .get("disable-ipv6")
+                        .cloned()
+                        .unwrap_or_else(|| "no".into())
                 } else if read_sys("/proc/sys/net/ipv6/conf/all/disable_ipv6", "0") == "1" {
                     "yes".into()
                 } else {
@@ -7672,7 +7814,10 @@ impl<B: SystemBackend> Engine<B> {
             ("ipv6/settings", "set") => {
                 if self.backend.backend_name() != "mock" {
                     if let Some(v) = kv.get("forward").and_then(|s| Value::parse_bool(s)) {
-                        let _ = std::fs::write("/proc/sys/net/ipv6/conf/all/forwarding", if v { "1\n" } else { "0\n" });
+                        let _ = std::fs::write(
+                            "/proc/sys/net/ipv6/conf/all/forwarding",
+                            if v { "1\n" } else { "0\n" },
+                        );
                     }
                     if let Some(v) = kv.get("accept-router-advertisements") {
                         let num = match v.as_str() {
@@ -7683,7 +7828,10 @@ impl<B: SystemBackend> Engine<B> {
                         let _ = std::fs::write("/proc/sys/net/ipv6/conf/all/accept_ra", num);
                     }
                     if let Some(v) = kv.get("disable-ipv6").and_then(|s| Value::parse_bool(s)) {
-                        let _ = std::fs::write("/proc/sys/net/ipv6/conf/all/disable_ipv6", if v { "1\n" } else { "0\n" });
+                        let _ = std::fs::write(
+                            "/proc/sys/net/ipv6/conf/all/disable_ipv6",
+                            if v { "1\n" } else { "0\n" },
+                        );
                     }
                 }
                 let existing = self.backend.list_generic("ipv6/settings");
@@ -7720,7 +7868,8 @@ impl<B: SystemBackend> Engine<B> {
                 let rows = read_kernel_ipv6_neighbors();
                 let mut lines = vec![
                     "Flags: X - disabled, R - router".to_string(),
-                    " # ADDRESS                              INTERFACE  MAC-ADDRESS        STATUS".to_string(),
+                    " # ADDRESS                              INTERFACE  MAC-ADDRESS        STATUS"
+                        .to_string(),
                 ];
                 for (i, r) in rows.iter().enumerate() {
                     lines.push(format!(
@@ -7766,9 +7915,7 @@ impl<B: SystemBackend> Engine<B> {
             }
             ("interface/bridge/mdb", "print") => {
                 let rows = read_kernel_bridge_mdb();
-                let mut lines = vec![
-                    " # BRIDGE     GROUP                VID  PORTS".to_string(),
-                ];
+                let mut lines = vec![" # BRIDGE     GROUP                VID  PORTS".to_string()];
                 for (i, r) in rows.iter().enumerate() {
                     lines.push(format!(
                         " {:<2} {:<10} {:<20} {:<4} {}",
@@ -8164,7 +8311,9 @@ impl<B: SystemBackend> Engine<B> {
         out.push_str("\nGlobal commands: /export, /import, /undo, /redo, /ping, /traceroute, /tool torch, :put, !<shell>, /, .., help, quit\n");
         out.push_str(&format!(
             "RouterOS 7.24.8 schema loaded: {} menus ({} refusal tables).\n",
-            openros_model::schema::RouterOsSchema::embedded_7248().menus.len(),
+            openros_model::schema::RouterOsSchema::embedded_7248()
+                .menus
+                .len(),
             openros_model::schema::RouterOsSchema::embedded_7248()
                 .refused_properties
                 .len()
@@ -8253,15 +8402,154 @@ fn extra_supported_props(menu_path: &str) -> &'static [&'static str] {
             "disabled",
             "comment",
         ],
-        "interface/pppoe-client" => &["password", "profile", "service-name", "max-mtu", "max-mru", "mrru", "keepalive-timeout", "allow", "dial-on-demand", "default-route-distance"],
-        "interface/pppoe-server/server" => &["service-name", "interface", "max-mtu", "max-mru", "mrru", "keepalive-timeout", "default-profile", "authentication", "one-session-per-host", "max-sessions", "accept-empty-service", "accept-untagged"],
-        "interface/pptp-server/server" => &["enabled", "max-mtu", "max-mru", "mrru", "keepalive-timeout", "default-profile", "authentication"],
-        "interface/l2tp-server/server" => &["enabled", "protocol", "max-mtu", "max-mru", "mrru", "keepalive-timeout", "default-profile", "authentication", "use-ipsec", "ipsec-secret", "caller-id-type", "one-session-per-host", "allow-fast-path", "max-sessions"],
-        "interface/sstp-server/server" => &["enabled", "port", "max-mtu", "max-mru", "mrru", "keepalive-timeout", "default-profile", "authentication", "certificate", "tls-version", "verify-client-certificate", "pfs", "ciphers"],
-        "interface/ovpn-server/server" => &["enabled", "name", "port", "mode", "protocol", "netmask", "mac-address", "max-mtu", "keepalive-timeout", "default-profile", "certificate", "require-client-certificate", "tls-version", "auth", "authentication", "cipher", "key-renegotiate-sec", "redirect-gateway", "push-routes", "vrf", "user-authentication-method"],
-        "interface/pptp-client" | "interface/l2tp-client" | "interface/sstp-client" | "interface/ovpn-client" => &["name", "connect-to", "port", "mode", "protocol", "user", "password", "profile", "use-ipsec", "ipsec-secret", "add-default-route", "use-peer-dns", "max-mtu", "max-mru", "keepalive-timeout", "allow", "cipher", "auth", "certificate"],
-        "ppp/secret" => &["password", "profile", "service", "caller-id", "local-address", "remote-address", "routes", "limit-bytes-in", "limit-bytes-out"],
-        "ppp/profile" => &["name", "local-address", "remote-address", "dns-server", "wins-server", "change-tcp-mss", "use-compression", "use-encryption", "use-mpls", "use-ipv6", "use-upnp", "only-one", "rate-limit", "session-timeout", "idle-timeout", "incoming-filter", "outgoing-filter", "address-list", "interface-list", "on-up", "on-down", "default"],
+        "interface/pppoe-client" => &[
+            "password",
+            "profile",
+            "service-name",
+            "max-mtu",
+            "max-mru",
+            "mrru",
+            "keepalive-timeout",
+            "allow",
+            "dial-on-demand",
+            "default-route-distance",
+        ],
+        "interface/pppoe-server/server" => &[
+            "service-name",
+            "interface",
+            "max-mtu",
+            "max-mru",
+            "mrru",
+            "keepalive-timeout",
+            "default-profile",
+            "authentication",
+            "one-session-per-host",
+            "max-sessions",
+            "accept-empty-service",
+            "accept-untagged",
+        ],
+        "interface/pptp-server/server" => &[
+            "enabled",
+            "max-mtu",
+            "max-mru",
+            "mrru",
+            "keepalive-timeout",
+            "default-profile",
+            "authentication",
+        ],
+        "interface/l2tp-server/server" => &[
+            "enabled",
+            "protocol",
+            "max-mtu",
+            "max-mru",
+            "mrru",
+            "keepalive-timeout",
+            "default-profile",
+            "authentication",
+            "use-ipsec",
+            "ipsec-secret",
+            "caller-id-type",
+            "one-session-per-host",
+            "allow-fast-path",
+            "max-sessions",
+        ],
+        "interface/sstp-server/server" => &[
+            "enabled",
+            "port",
+            "max-mtu",
+            "max-mru",
+            "mrru",
+            "keepalive-timeout",
+            "default-profile",
+            "authentication",
+            "certificate",
+            "tls-version",
+            "verify-client-certificate",
+            "pfs",
+            "ciphers",
+        ],
+        "interface/ovpn-server/server" => &[
+            "enabled",
+            "name",
+            "port",
+            "mode",
+            "protocol",
+            "netmask",
+            "mac-address",
+            "max-mtu",
+            "keepalive-timeout",
+            "default-profile",
+            "certificate",
+            "require-client-certificate",
+            "tls-version",
+            "auth",
+            "authentication",
+            "cipher",
+            "key-renegotiate-sec",
+            "redirect-gateway",
+            "push-routes",
+            "vrf",
+            "user-authentication-method",
+        ],
+        "interface/pptp-client"
+        | "interface/l2tp-client"
+        | "interface/sstp-client"
+        | "interface/ovpn-client" => &[
+            "name",
+            "connect-to",
+            "port",
+            "mode",
+            "protocol",
+            "user",
+            "password",
+            "profile",
+            "use-ipsec",
+            "ipsec-secret",
+            "add-default-route",
+            "use-peer-dns",
+            "max-mtu",
+            "max-mru",
+            "keepalive-timeout",
+            "allow",
+            "cipher",
+            "auth",
+            "certificate",
+        ],
+        "ppp/secret" => &[
+            "password",
+            "profile",
+            "service",
+            "caller-id",
+            "local-address",
+            "remote-address",
+            "routes",
+            "limit-bytes-in",
+            "limit-bytes-out",
+        ],
+        "ppp/profile" => &[
+            "name",
+            "local-address",
+            "remote-address",
+            "dns-server",
+            "wins-server",
+            "change-tcp-mss",
+            "use-compression",
+            "use-encryption",
+            "use-mpls",
+            "use-ipv6",
+            "use-upnp",
+            "only-one",
+            "rate-limit",
+            "session-timeout",
+            "idle-timeout",
+            "incoming-filter",
+            "outgoing-filter",
+            "address-list",
+            "interface-list",
+            "on-up",
+            "on-down",
+            "default",
+        ],
         "ppp/aaa" => &["use-radius", "accounting", "interim-update"],
         "ip/ipsec/peer" => &[
             "name",
@@ -8444,10 +8732,33 @@ fn extra_supported_props(menu_path: &str) -> &'static [&'static str] {
         "ip/route" => &["blackhole", "interface"],
         "system/script" => &["source"],
         "system/scheduler" => &["start-time", "start-date", "policy"],
-        "system/package/update" => &["channel", "mode", "check-certificate", "ip-version", "package"],
-        "tool/proxy-lb" => &["enabled", "maxconn", "mode", "timeout-connect", "timeout-client", "timeout-server"],
-        "tool/proxy-lb/frontend" => &["name", "bind-address", "bind-port", "mode", "default-backend", "disabled", "comment"],
-        "tool/proxy-lb/backend" => &["name", "mode", "balance", "servers", "check", "disabled", "comment"],
+        "system/package/update" => &[
+            "channel",
+            "mode",
+            "check-certificate",
+            "ip-version",
+            "package",
+        ],
+        "tool/proxy-lb" => &[
+            "enabled",
+            "maxconn",
+            "mode",
+            "timeout-connect",
+            "timeout-client",
+            "timeout-server",
+        ],
+        "tool/proxy-lb/frontend" => &[
+            "name",
+            "bind-address",
+            "bind-port",
+            "mode",
+            "default-backend",
+            "disabled",
+            "comment",
+        ],
+        "tool/proxy-lb/backend" => &[
+            "name", "mode", "balance", "servers", "check", "disabled", "comment",
+        ],
         "ipv6/firewall/filter"
         | "ipv6/firewall/nat"
         | "ipv6/firewall/mangle"
@@ -8516,7 +8827,13 @@ fn extra_supported_props(menu_path: &str) -> &'static [&'static str] {
             "other-configuration",
             "advertise-dns",
         ],
-        "ipv6/nd/prefix" => &["prefix", "interface", "valid-lifetime", "preferred-lifetime", "autonomous"],
+        "ipv6/nd/prefix" => &[
+            "prefix",
+            "interface",
+            "valid-lifetime",
+            "preferred-lifetime",
+            "autonomous",
+        ],
         "ipv6/pool" => &["name", "prefix", "prefix-length"],
         "ipv6/dhcp-server" => &["name", "interface", "address-pool", "lease-time"],
         "ipv6/dhcp-client" => &["interface", "pool-name", "pool-prefix-length", "request"],
@@ -8552,7 +8869,11 @@ fn trigger_linux_power(reboot: bool) {
 
         // PID 1 in OpenROS-Rust is a minimal /sbin/init shell script, not BusyBox init,
         // so we MUST pass `-f` to call the Linux reboot(2) syscall directly.
-        let primary = if reboot { "/bin/reboot" } else { "/bin/poweroff" };
+        let primary = if reboot {
+            "/bin/reboot"
+        } else {
+            "/bin/poweroff"
+        };
         let fallback = if reboot { "reboot" } else { "poweroff" };
         let ok = std::process::Command::new(primary)
             .arg("-f")
@@ -8639,7 +8960,10 @@ fn read_system_health_sensors() -> Vec<BTreeMap<String, String>> {
                     if fnm.starts_with("temp") && fnm.ends_with("_input") {
                         let mut r = BTreeMap::new();
                         r.insert(".id".into(), format!("*H{idx:X}"));
-                        r.insert("name".into(), format!("{chip}-{}", fnm.trim_end_matches("_input")));
+                        r.insert(
+                            "name".into(),
+                            format!("{chip}-{}", fnm.trim_end_matches("_input")),
+                        );
                         r.insert("value".into(), format!("{}", val / 1000));
                         r.insert("type".into(), "C".into());
                         out.push(r);
@@ -8647,7 +8971,10 @@ fn read_system_health_sensors() -> Vec<BTreeMap<String, String>> {
                     } else if fnm.starts_with("fan") && fnm.ends_with("_input") {
                         let mut r = BTreeMap::new();
                         r.insert(".id".into(), format!("*H{idx:X}"));
-                        r.insert("name".into(), format!("{chip}-{}", fnm.trim_end_matches("_input")));
+                        r.insert(
+                            "name".into(),
+                            format!("{chip}-{}", fnm.trim_end_matches("_input")),
+                        );
                         r.insert("value".into(), val.to_string());
                         r.insert("type".into(), "RPM".into());
                         out.push(r);
@@ -8655,7 +8982,10 @@ fn read_system_health_sensors() -> Vec<BTreeMap<String, String>> {
                     } else if fnm.starts_with("in") && fnm.ends_with("_input") {
                         let mut r = BTreeMap::new();
                         r.insert(".id".into(), format!("*H{idx:X}"));
-                        r.insert("name".into(), format!("{chip}-{}", fnm.trim_end_matches("_input")));
+                        r.insert(
+                            "name".into(),
+                            format!("{chip}-{}", fnm.trim_end_matches("_input")),
+                        );
                         r.insert("value".into(), format!("{:.2}", (val as f64) / 1000.0));
                         r.insert("type".into(), "V".into());
                         out.push(r);
@@ -8758,7 +9088,10 @@ fn read_resource_usb_rows() -> Vec<BTreeMap<String, String>> {
             .map(|s| s.trim().to_string())
             .unwrap_or_else(|| ent.file_name().to_string_lossy().to_string());
         let mut r = BTreeMap::new();
-        r.insert("device".into(), ent.file_name().to_string_lossy().to_string());
+        r.insert(
+            "device".into(),
+            ent.file_name().to_string_lossy().to_string(),
+        );
         r.insert("vendor".into(), vendor);
         r.insert("speed".into(), speed);
         r.insert("name".into(), name);
@@ -8802,7 +9135,9 @@ fn read_resource_irq_rows() -> Vec<BTreeMap<String, String>> {
     rows
 }
 
-fn read_dns_cache_rows(static_recs: Vec<openros_sys::DnsStaticRecord>) -> Vec<BTreeMap<String, String>> {
+fn read_dns_cache_rows(
+    static_recs: Vec<openros_sys::DnsStaticRecord>,
+) -> Vec<BTreeMap<String, String>> {
     let mut rows = Vec::new();
     let mut seen = std::collections::BTreeSet::new();
     if let Ok(text) = std::fs::read_to_string("/run/openros-dns-cache.tsv") {
@@ -8818,8 +9153,14 @@ fn read_dns_cache_rows(static_recs: Vec<openros_sys::DnsStaticRecord>) -> Vec<BT
             r.insert("type".into(), cols[1].into());
             r.insert("data".into(), cols[2].into());
             r.insert("ttl".into(), cols[3].into());
-            r.insert("static".into(), if cols[4] == "1" { "yes" } else { "no" }.into());
-            r.insert("negative".into(), if cols[5] == "1" { "yes" } else { "no" }.into());
+            r.insert(
+                "static".into(),
+                if cols[4] == "1" { "yes" } else { "no" }.into(),
+            );
+            r.insert(
+                "negative".into(),
+                if cols[5] == "1" { "yes" } else { "no" }.into(),
+            );
             rows.push(r);
         }
     }
@@ -9027,7 +9368,11 @@ fn read_kernel_ipv6_neighbors() -> Vec<BTreeMap<String, String>> {
                 i += 1;
             }
         }
-        let status = toks.last().copied().unwrap_or("REACHABLE").to_ascii_lowercase();
+        let status = toks
+            .last()
+            .copied()
+            .unwrap_or("REACHABLE")
+            .to_ascii_lowercase();
         let mut r = BTreeMap::new();
         r.insert(".id".into(), format!("*V{:X}", idx + 1));
         r.insert("address".into(), address);
@@ -9177,7 +9522,10 @@ pub fn apply_swanctl_from_tables(
     let prop_rows = tables.get("ip/ipsec/proposal").cloned().unwrap_or_default();
 
     let is_disabled = |row: &BTreeMap<String, String>| {
-        matches!(row.get("disabled").map(String::as_str), Some("yes" | "true"))
+        matches!(
+            row.get("disabled").map(String::as_str),
+            Some("yes" | "true")
+        )
     };
 
     // [F-02] Resolve ESP proposal from policy's named proposal (defaulting to "default"),
@@ -9753,10 +10101,7 @@ pub fn apply_qos_from_snapshot(snap: &openros_sys::StateSnapshot) -> Result<(), 
                         name: r.get("name").cloned().unwrap_or_default(),
                         target: r.get("target").cloned().unwrap_or_default(),
                         dst: r.get("dst").cloned().unwrap_or_default(),
-                        max_limit: r
-                            .get("max-limit")
-                            .cloned()
-                            .unwrap_or_else(|| "0/0".into()),
+                        max_limit: r.get("max-limit").cloned().unwrap_or_else(|| "0/0".into()),
                         limit_at: r.get("limit-at").cloned().unwrap_or_default(),
                         priority: prio,
                         queue_type: r
@@ -9782,10 +10127,7 @@ pub fn apply_qos_from_snapshot(snap: &openros_sys::StateSnapshot) -> Result<(), 
                         .clamp(1, 8);
                     openros_qos::TreeQueue {
                         name: r.get("name").cloned().unwrap_or_default(),
-                        parent: r
-                            .get("parent")
-                            .cloned()
-                            .unwrap_or_else(|| "global".into()),
+                        parent: r.get("parent").cloned().unwrap_or_else(|| "global".into()),
                         packet_mark: r
                             .get("packet-mark")
                             .or_else(|| r.get("packet-marks"))
@@ -9927,7 +10269,11 @@ pub fn apply_vpn_and_ppp_from_snapshot(snap: &openros_sys::StateSnapshot) -> Res
     let active_pppoe_names: std::collections::BTreeSet<String> = clients
         .iter()
         .filter(|c| c.get("disabled").map(String::as_str) != Some("yes"))
-        .map(|c| c.get("name").cloned().unwrap_or_else(|| "pppoe-out1".into()))
+        .map(|c| {
+            c.get("name")
+                .cloned()
+                .unwrap_or_else(|| "pppoe-out1".into())
+        })
         .collect();
     if let Ok(rd) = std::fs::read_dir("/run") {
         for ent in rd.flatten() {
@@ -9973,7 +10319,10 @@ pub fn apply_vpn_and_ppp_from_snapshot(snap: &openros_sys::StateSnapshot) -> Res
             resolve_ppp_profile_network(snap, def_prof);
         let prof_has_local = tables
             .get("ppp/profile")
-            .and_then(|v| v.iter().find(|p| p.get("name").map(String::as_str) == Some(def_prof)))
+            .and_then(|v| {
+                v.iter()
+                    .find(|p| p.get("name").map(String::as_str) == Some(def_prof))
+            })
             .and_then(|p| p.get("local-address"))
             .map(|s| !s.trim().is_empty())
             .unwrap_or(false);
@@ -10087,7 +10436,10 @@ pub fn apply_vpn_and_ppp_from_snapshot(snap: &openros_sys::StateSnapshot) -> Res
         // If default-profile has no explicit local-address, fall back to a secret's local-address if set
         let prof_has_local = tables
             .get("ppp/profile")
-            .and_then(|v| v.iter().find(|p| p.get("name").map(String::as_str) == Some(def_prof)))
+            .and_then(|v| {
+                v.iter()
+                    .find(|p| p.get("name").map(String::as_str) == Some(def_prof))
+            })
             .and_then(|p| p.get("local-address"))
             .map(|s| !s.trim().is_empty())
             .unwrap_or(false);
@@ -10114,7 +10466,8 @@ pub fn apply_vpn_and_ppp_from_snapshot(snap: &openros_sys::StateSnapshot) -> Res
             .unwrap_or("pap,chap,mschap1,mschap2");
         let one_per_host = l2tp.get("one-session-per-host").map(String::as_str) == Some("yes");
 
-        let mut xl2tpd_conf = String::from("[global]\nport = 1701\naccess control = no\n\n[lns default]\n");
+        let mut xl2tpd_conf =
+            String::from("[global]\nport = 1701\naccess control = no\n\n[lns default]\n");
         if let Some(&(s, e)) = remote_ranges.first() {
             // Clamp host range to avoid .0 network, .255 broadcast, and local_ip collision
             let mut su = u32::from(s);
@@ -10272,19 +10625,8 @@ pub fn apply_vpn_and_ppp_from_snapshot(snap: &openros_sys::StateSnapshot) -> Res
                 spawn_reaped_daemon(
                     pppoe_srv_bin,
                     &[
-                        "-F",
-                        "-I",
-                        iface,
-                        "-S",
-                        svc,
-                        "-L",
-                        &lip,
-                        "-R",
-                        &start_ip,
-                        "-N",
-                        &count,
-                        "-O",
-                        &opt_path,
+                        "-F", "-I", iface, "-S", svc, "-L", &lip, "-R", &start_ip, "-N", &count,
+                        "-O", &opt_path,
                     ],
                     &pid_path,
                 );
@@ -10494,9 +10836,16 @@ pub fn resolve_vpn_cert_paths(cert_name: &str) -> (String, String) {
 
 /// [J-03] Re-apply saved `/ip/settings` and `/ipv6/settings` sysctls on boot/daemon startup.
 pub fn apply_ip_and_ipv6_settings_from_snapshot(snap: &openros_sys::StateSnapshot) {
-    if let Some(row) = snap.generic_tables.get("ip/settings").and_then(|v| v.first()) {
+    if let Some(row) = snap
+        .generic_tables
+        .get("ip/settings")
+        .and_then(|v| v.first())
+    {
         if let Some(v) = row.get("ip-forward").and_then(|s| Value::parse_bool(s)) {
-            let _ = std::fs::write("/proc/sys/net/ipv4/ip_forward", if v { "1\n" } else { "0\n" });
+            let _ = std::fs::write(
+                "/proc/sys/net/ipv4/ip_forward",
+                if v { "1\n" } else { "0\n" },
+            );
         }
         if let Some(v) = row.get("rp-filter") {
             let num = match v.as_str() {
@@ -10507,18 +10856,37 @@ pub fn apply_ip_and_ipv6_settings_from_snapshot(snap: &openros_sys::StateSnapsho
             let _ = std::fs::write("/proc/sys/net/ipv4/conf/all/rp_filter", num);
         }
         if let Some(v) = row.get("tcp-syncookies").and_then(|s| Value::parse_bool(s)) {
-            let _ = std::fs::write("/proc/sys/net/ipv4/tcp_syncookies", if v { "1\n" } else { "0\n" });
+            let _ = std::fs::write(
+                "/proc/sys/net/ipv4/tcp_syncookies",
+                if v { "1\n" } else { "0\n" },
+            );
         }
         if let Some(v) = row.get("send-redirects").and_then(|s| Value::parse_bool(s)) {
-            let _ = std::fs::write("/proc/sys/net/ipv4/conf/all/send_redirects", if v { "1\n" } else { "0\n" });
+            let _ = std::fs::write(
+                "/proc/sys/net/ipv4/conf/all/send_redirects",
+                if v { "1\n" } else { "0\n" },
+            );
         }
-        if let Some(v) = row.get("accept-redirects").and_then(|s| Value::parse_bool(s)) {
-            let _ = std::fs::write("/proc/sys/net/ipv4/conf/all/accept_redirects", if v { "1\n" } else { "0\n" });
+        if let Some(v) = row
+            .get("accept-redirects")
+            .and_then(|s| Value::parse_bool(s))
+        {
+            let _ = std::fs::write(
+                "/proc/sys/net/ipv4/conf/all/accept_redirects",
+                if v { "1\n" } else { "0\n" },
+            );
         }
     }
-    if let Some(row) = snap.generic_tables.get("ipv6/settings").and_then(|v| v.first()) {
+    if let Some(row) = snap
+        .generic_tables
+        .get("ipv6/settings")
+        .and_then(|v| v.first())
+    {
         if let Some(v) = row.get("forward").and_then(|s| Value::parse_bool(s)) {
-            let _ = std::fs::write("/proc/sys/net/ipv6/conf/all/forwarding", if v { "1\n" } else { "0\n" });
+            let _ = std::fs::write(
+                "/proc/sys/net/ipv6/conf/all/forwarding",
+                if v { "1\n" } else { "0\n" },
+            );
         }
         if let Some(v) = row.get("accept-router-advertisements") {
             let num = match v.as_str() {
@@ -10529,7 +10897,10 @@ pub fn apply_ip_and_ipv6_settings_from_snapshot(snap: &openros_sys::StateSnapsho
             let _ = std::fs::write("/proc/sys/net/ipv6/conf/all/accept_ra", num);
         }
         if let Some(v) = row.get("disable-ipv6").and_then(|s| Value::parse_bool(s)) {
-            let _ = std::fs::write("/proc/sys/net/ipv6/conf/all/disable_ipv6", if v { "1\n" } else { "0\n" });
+            let _ = std::fs::write(
+                "/proc/sys/net/ipv6/conf/all/disable_ipv6",
+                if v { "1\n" } else { "0\n" },
+            );
         }
     }
 }
@@ -10600,7 +10971,14 @@ fn read_kernel_conntrack() -> Vec<BTreeMap<String, String>> {
                 dport = v;
             } else if matches!(
                 t,
-                "ESTABLISHED" | "SYN_SENT" | "SYN_RECV" | "TIME_WAIT" | "CLOSE_WAIT" | "FIN_WAIT" | "UNREPLIED" | "ASSURED"
+                "ESTABLISHED"
+                    | "SYN_SENT"
+                    | "SYN_RECV"
+                    | "TIME_WAIT"
+                    | "CLOSE_WAIT"
+                    | "FIN_WAIT"
+                    | "UNREPLIED"
+                    | "ASSURED"
             ) && state.is_empty()
             {
                 state = t;
@@ -10690,8 +11068,14 @@ fn read_swanctl_active_peers() -> Vec<BTreeMap<String, String>> {
                 let mut row = BTreeMap::new();
                 row.insert("id".into(), parts[0].trim_end_matches(':').into());
                 row.insert("state".into(), parts[2].trim_end_matches(',').into());
-                row.insert("local-address".into(), parts.get(4).copied().unwrap_or("").into());
-                row.insert("remote-address".into(), parts.get(6).copied().unwrap_or("").into());
+                row.insert(
+                    "local-address".into(),
+                    parts.get(4).copied().unwrap_or("").into(),
+                );
+                row.insert(
+                    "remote-address".into(),
+                    parts.get(6).copied().unwrap_or("").into(),
+                );
                 rows.push(row);
             }
         }
@@ -10724,8 +11108,14 @@ fn read_xfrm_installed_sa() -> Vec<BTreeMap<String, String>> {
             }
             let toks: Vec<&str> = t.split_whitespace().collect();
             let mut r = BTreeMap::new();
-            r.insert("src-address".into(), toks.get(1).copied().unwrap_or("").into());
-            r.insert("dst-address".into(), toks.get(3).copied().unwrap_or("").into());
+            r.insert(
+                "src-address".into(),
+                toks.get(1).copied().unwrap_or("").into(),
+            );
+            r.insert(
+                "dst-address".into(),
+                toks.get(3).copied().unwrap_or("").into(),
+            );
             r.insert("state".into(), "mature".into());
             cur = Some(r);
         } else if let Some(ref mut r) = cur {
@@ -10812,7 +11202,10 @@ pub fn read_active_ppp_sessions() -> Vec<BTreeMap<String, String>> {
                     );
                     row.insert("caller-id".into(), String::new());
                     row.insert("encoding".into(), String::new());
-                    row.insert("address".into(), kv.get("REMOTE").cloned().unwrap_or_default());
+                    row.insert(
+                        "address".into(),
+                        kv.get("REMOTE").cloned().unwrap_or_default(),
+                    );
                     row.insert("interface".into(), iface);
                     row.insert("uptime".into(), format!("{up_secs}s"));
                     row.insert("uptime-secs".into(), up_secs.to_string());
@@ -10992,12 +11385,8 @@ fn apply_policy_routing_from_tables(
             selectors.push(iface.clone());
         }
         let run_rule_add = |pref: u32, extra: &[&str]| -> Result<(), String> {
-            let mut args: Vec<String> = vec![
-                "rule".into(),
-                "add".into(),
-                "pref".into(),
-                pref.to_string(),
-            ];
+            let mut args: Vec<String> =
+                vec!["rule".into(), "add".into(), "pref".into(), pref.to_string()];
             args.extend(selectors.iter().cloned());
             args.extend(extra.iter().map(|s| (*s).to_string()));
             let out = std::process::Command::new(ip)
@@ -11574,10 +11963,8 @@ mod tests {
     #[test]
     fn tier1_firewall_set_move_users_backup_log_file_and_traceroute() {
         let mut engine = Engine::new(MockBackend::new());
-        let tmp_files = std::env::temp_dir().join(format!(
-            "openros-tier1-files-{}",
-            std::process::id()
-        ));
+        let tmp_files =
+            std::env::temp_dir().join(format!("openros-tier1-files-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp_files);
         engine.set_files_dir(tmp_files.clone());
 
@@ -11644,10 +12031,7 @@ mod tests {
             .execute("/system identity set name=tier1-gw", "admin")
             .unwrap();
         engine
-            .execute(
-                "/system backup save name=snap1 password=bkpass",
-                "admin",
-            )
+            .execute("/system backup save name=snap1 password=bkpass", "admin")
             .unwrap();
         let f_out = engine.execute("/file print", "admin").unwrap();
         assert!(f_out.text.contains("snap1.backup"));
@@ -11660,7 +12044,9 @@ mod tests {
         assert!(v_out.text.contains("identity=tier1-gw"));
 
         // Reset + restore from backup
-        engine.execute("/system reset-configuration", "admin").unwrap();
+        engine
+            .execute("/system reset-configuration", "admin")
+            .unwrap();
         assert_eq!(engine.identity(), "OpenROS");
         engine
             .execute(
@@ -11680,7 +12066,11 @@ mod tests {
         let pkg_out = engine.execute("/system package print", "admin").unwrap();
         assert!(pkg_out.text.contains("routeros"));
         assert!(pkg_out.text.contains("snmp"));
-        assert!(engine.execute("/system package disable routeros", "admin").is_err());
+        assert!(
+            engine
+                .execute("/system package disable routeros", "admin")
+                .is_err()
+        );
         engine
             .execute("/system package update set channel=testing", "admin")
             .unwrap();

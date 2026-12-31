@@ -386,11 +386,20 @@ pub(crate) fn handle_firewall_layer7<B: SystemBackend>(
                 .unwrap_or_else(|| "l7-1".into());
             let regexp = msg.get_text(0x01).unwrap_or_default();
             let mut parts = vec![
-                format!("name=\"{}\"", name.replace('\\', "\\\\").replace('"', "\\\"")),
-                format!("regexp=\"{}\"", regexp.replace('\\', "\\\\").replace('"', "\\\"")),
+                format!(
+                    "name=\"{}\"",
+                    name.replace('\\', "\\\\").replace('"', "\\\"")
+                ),
+                format!(
+                    "regexp=\"{}\"",
+                    regexp.replace('\\', "\\\\").replace('"', "\\\"")
+                ),
             ];
             if let Some(c) = msg.get_text(STD_COMMENT).filter(|s| !s.is_empty()) {
-                parts.push(format!("comment=\"{}\"", c.replace('\\', "\\\\").replace('"', "\\\"")));
+                parts.push(format!(
+                    "comment=\"{}\"",
+                    c.replace('\\', "\\\\").replace('"', "\\\"")
+                ));
             }
             let mut g = engine.lock().expect("engine mutex poisoned");
             match g.execute(
@@ -419,20 +428,33 @@ pub(crate) fn handle_firewall_layer7<B: SystemBackend>(
             let rows = g.backend().list_generic("ip/firewall/layer7-protocol");
             let Some(rid) = rows
                 .iter()
-                .find(|r| r.get(".id").map(|s| stable_obj_id(s) == id).unwrap_or(false))
+                .find(|r| {
+                    r.get(".id")
+                        .map(|s| stable_obj_id(s) == id)
+                        .unwrap_or(false)
+                })
                 .and_then(|r| r.get(".id").cloned())
             else {
                 return error_reply(msg, ERR_NO_ITEM, "Layer7 protocol not found");
             };
             let mut parts = Vec::new();
             if let Some(n) = msg.get_text(STD_NAME).filter(|s| !s.is_empty()) {
-                parts.push(format!("name=\"{}\"", n.replace('\\', "\\\\").replace('"', "\\\"")));
+                parts.push(format!(
+                    "name=\"{}\"",
+                    n.replace('\\', "\\\\").replace('"', "\\\"")
+                ));
             }
             if let Some(rx) = msg.get_text(0x01) {
-                parts.push(format!("regexp=\"{}\"", rx.replace('\\', "\\\\").replace('"', "\\\"")));
+                parts.push(format!(
+                    "regexp=\"{}\"",
+                    rx.replace('\\', "\\\\").replace('"', "\\\"")
+                ));
             }
             if let Some(c) = msg.get_text(STD_COMMENT) {
-                parts.push(format!("comment=\"{}\"", c.replace('\\', "\\\\").replace('"', "\\\"")));
+                parts.push(format!(
+                    "comment=\"{}\"",
+                    c.replace('\\', "\\\\").replace('"', "\\\"")
+                ));
             }
             if parts.is_empty() {
                 return base_reply(msg);
@@ -452,7 +474,11 @@ pub(crate) fn handle_firewall_layer7<B: SystemBackend>(
             for &id in &ids {
                 if let Some(rid) = rows
                     .iter()
-                    .find(|r| r.get(".id").map(|s| stable_obj_id(s) == id).unwrap_or(false))
+                    .find(|r| {
+                        r.get(".id")
+                            .map(|s| stable_obj_id(s) == id)
+                            .unwrap_or(false)
+                    })
                     .and_then(|r| r.get(".id").cloned())
                 {
                     let _ = g.execute(
@@ -477,8 +503,7 @@ pub(crate) fn handle_bridge_settings<B: SystemBackend>(
     cmd: u32,
     engine: &Arc<Mutex<Engine<B>>>,
 ) -> M2Message {
-    let encode_ct = |rep: &mut M2Message,
-                     ct: &openros_firewall::conntrack::ConntrackSettings| {
+    let encode_ct = |rep: &mut M2Message, ct: &openros_firewall::conntrack::ConntrackSettings| {
         let en_code = match ct.enabled.as_str() {
             "yes" => 1,
             "no" => 2,
@@ -583,10 +608,22 @@ pub(crate) fn handle_bridge_settings<B: SystemBackend>(
                 .clamp(5, 32767);
             rep.add_u32(0x31, disc_interval);
             rep.add_bool(0x50, disc.get("lldp-med-net-policy-vlan").is_some());
-            rep.add_bool(0x39, disc.get("lldp-mac-phy-config").map(String::as_str) == Some("yes"));
-            rep.add_bool(0x3A, disc.get("lldp-max-frame-size").map(String::as_str) == Some("yes"));
-            rep.add_bool(0x3C, disc.get("lldp-vlan-info").map(String::as_str) == Some("yes"));
-            let proto_str = disc.get("protocol").map(String::as_str).unwrap_or("cdp,lldp,mndp");
+            rep.add_bool(
+                0x39,
+                disc.get("lldp-mac-phy-config").map(String::as_str) == Some("yes"),
+            );
+            rep.add_bool(
+                0x3A,
+                disc.get("lldp-max-frame-size").map(String::as_str) == Some("yes"),
+            );
+            rep.add_bool(
+                0x3C,
+                disc.get("lldp-vlan-info").map(String::as_str) == Some("yes"),
+            );
+            let proto_str = disc
+                .get("protocol")
+                .map(String::as_str)
+                .unwrap_or("cdp,lldp,mndp");
             let mut proto_mask = 0u32;
             for p in proto_str.split(',').map(|x| x.trim().to_ascii_lowercase()) {
                 match p.as_str() {
@@ -606,8 +643,14 @@ pub(crate) fn handle_bridge_settings<B: SystemBackend>(
                 _ => 0,
             };
             rep.add_u32(0x38, mode_code);
-            rep.add_bool(0x54, disc.get("dying-gasp").map(String::as_str) != Some("no"));
-            rep.add_bool(0x4E, disc.get("add-dns-entries").map(String::as_str) == Some("yes"));
+            rep.add_bool(
+                0x54,
+                disc.get("dying-gasp").map(String::as_str) != Some("no"),
+            );
+            rep.add_bool(
+                0x4E,
+                disc.get("add-dns-entries").map(String::as_str) == Some("yes"),
+            );
             rep
         }
         STD_SET | STD_ITEM_SET => {
@@ -639,17 +682,30 @@ pub(crate) fn handle_bridge_settings<B: SystemBackend>(
                             .map(|l| l.name.clone())
                             .unwrap_or_else(|| "all".into())
                     };
-                    let prefix = if msg.get_bool(0x34).unwrap_or(false) { "!" } else { "" };
+                    let prefix = if msg.get_bool(0x34).unwrap_or(false) {
+                        "!"
+                    } else {
+                        ""
+                    };
                     fields.insert("discover-interface-list".into(), format!("{prefix}{lname}"));
                 }
                 if let Some(iv) = msg.get_u32(0x31) {
-                    fields.insert("discover-interval".into(), format!("{}s", iv.clamp(5, 32767)));
+                    fields.insert(
+                        "discover-interval".into(),
+                        format!("{}s", iv.clamp(5, 32767)),
+                    );
                 }
                 if let Some(pm) = msg.get_u32(0x37) {
                     let mut ps = Vec::new();
-                    if pm & 1 != 0 { ps.push("cdp"); }
-                    if pm & 2 != 0 { ps.push("lldp"); }
-                    if pm & 4 != 0 { ps.push("mndp"); }
+                    if pm & 1 != 0 {
+                        ps.push("cdp");
+                    }
+                    if pm & 2 != 0 {
+                        ps.push("lldp");
+                    }
+                    if pm & 4 != 0 {
+                        ps.push("mndp");
+                    }
                     fields.insert("protocol".into(), ps.join(","));
                 }
                 if let Some(mc) = msg.get_u32(0x38) {
@@ -661,10 +717,16 @@ pub(crate) fn handle_bridge_settings<B: SystemBackend>(
                     fields.insert("mode".into(), m.into());
                 }
                 if let Some(b) = msg.get_bool(0x39) {
-                    fields.insert("lldp-mac-phy-config".into(), if b { "yes" } else { "no" }.into());
+                    fields.insert(
+                        "lldp-mac-phy-config".into(),
+                        if b { "yes" } else { "no" }.into(),
+                    );
                 }
                 if let Some(b) = msg.get_bool(0x3A) {
-                    fields.insert("lldp-max-frame-size".into(), if b { "yes" } else { "no" }.into());
+                    fields.insert(
+                        "lldp-max-frame-size".into(),
+                        if b { "yes" } else { "no" }.into(),
+                    );
                 }
                 if let Some(b) = msg.get_bool(0x3C) {
                     fields.insert("lldp-vlan-info".into(), if b { "yes" } else { "no" }.into());
@@ -673,7 +735,10 @@ pub(crate) fn handle_bridge_settings<B: SystemBackend>(
                     fields.insert("dying-gasp".into(), if b { "yes" } else { "no" }.into());
                 }
                 if let Some(b) = msg.get_bool(0x4E) {
-                    fields.insert("add-dns-entries".into(), if b { "yes" } else { "no" }.into());
+                    fields.insert(
+                        "add-dns-entries".into(),
+                        if b { "yes" } else { "no" }.into(),
+                    );
                 }
                 let _ = g.set_generic_singleton("ip/neighbor/discovery-settings", fields);
             }
@@ -761,7 +826,6 @@ pub(crate) fn handle_bridge_settings<B: SystemBackend>(
     }
 }
 
-
 // ---- Firewall Tables ([20,3] filter, [20,5] nat, [20,7] mangle, [20,87] raw) ----
 
 fn parse_port_range_list(s: &str) -> Vec<u32> {
@@ -846,7 +910,10 @@ pub(crate) fn handle_firewall_chains<B: SystemBackend>(
     {
         let guard = engine.lock().expect("engine mutex poisoned");
         if ipv6 {
-            for r in guard.backend().list_generic(&format!("ipv6/firewall/{table}")) {
+            for r in guard
+                .backend()
+                .list_generic(&format!("ipv6/firewall/{table}"))
+            {
                 if let Some(ch) = r.get("chain")
                     && !ch.is_empty()
                     && !names.contains(ch)
@@ -882,161 +949,163 @@ pub(crate) fn handle_firewall<B: SystemBackend>(
     table: &str,
 ) -> M2Message {
     let counters = openros_firewall::read_nft_rule_counters();
-    let encode_rule = |r: &openros_sys::FirewallRuleRecord,
-                       next_id: u32,
-                       ifaces: &[openros_sys::InterfaceRecord],
-                       iface_lists: &[openros_sys::InterfaceListRecord],
-                       offsets: &std::collections::BTreeMap<String, (u64, u64)>| {
-        let mut o = M2Message::new();
-        o.add_u32(STD_ID, stable_obj_id(&r.id));
-        o.add_u32(STD_NEXT, next_id);
-        o.add_string(0x27, &r.chain);
-        if let Some(code) = action_to_code(&r.action) {
-            o.add_u32(0x28, code);
-        }
-        let (raw_pkts, raw_bytes) = counters.get(&r.id).copied().unwrap_or((0, 0));
-        let (off_pkts, off_bytes) = offsets.get(&r.id).copied().unwrap_or((0, 0));
-        // Official RouterOS 7.24.8 WinBox 4 counter wire IDs: q2710 = Bytes, q2711 = Packets
-        o.add_u64(0x2710, raw_bytes.saturating_sub(off_bytes));
-        o.add_u64(0x2711, raw_pkts.saturating_sub(off_pkts));
+    let encode_rule =
+        |r: &openros_sys::FirewallRuleRecord,
+         next_id: u32,
+         ifaces: &[openros_sys::InterfaceRecord],
+         iface_lists: &[openros_sys::InterfaceListRecord],
+         offsets: &std::collections::BTreeMap<String, (u64, u64)>| {
+            let mut o = M2Message::new();
+            o.add_u32(STD_ID, stable_obj_id(&r.id));
+            o.add_u32(STD_NEXT, next_id);
+            o.add_string(0x27, &r.chain);
+            if let Some(code) = action_to_code(&r.action) {
+                o.add_u32(0x28, code);
+            }
+            let (raw_pkts, raw_bytes) = counters.get(&r.id).copied().unwrap_or((0, 0));
+            let (off_pkts, off_bytes) = offsets.get(&r.id).copied().unwrap_or((0, 0));
+            // Official RouterOS 7.24.8 WinBox 4 counter wire IDs: q2710 = Bytes, q2711 = Packets
+            o.add_u64(0x2710, raw_bytes.saturating_sub(off_bytes));
+            o.add_u64(0x2711, raw_pkts.saturating_sub(off_pkts));
 
-        if let Some(p) = r.params.get("protocol")
-            && let Some(num) = proto_to_num(p)
-        {
-            o.add_bool(0x194, true);
-            o.add_bool(0x16, p.starts_with('!'));
-            o.add_u32(0x0B, num);
-        }
-        if let Some(in_if) = r.params.get("in-interface")
-            && let Some(pos) = ifaces
-                .iter()
-                .position(|i| i.name == in_if.trim_start_matches('!'))
-        {
-            o.add_bool(0x190, true);
-            o.add_bool(0x19, in_if.starts_with('!'));
-            o.add_u32(0x01, (pos + 1) as u32);
-        }
-        if let Some(out_if) = r.params.get("out-interface")
-            && let Some(pos) = ifaces
-                .iter()
-                .position(|i| i.name == out_if.trim_start_matches('!'))
-        {
-            o.add_bool(0x191, true);
-            o.add_bool(0x1A, out_if.starts_with('!'));
-            o.add_u32(0x02, (pos + 1) as u32);
-        }
-        if let Some(in_l) = r.params.get("in-interface-list")
-            && let Some(l) = iface_lists
-                .iter()
-                .find(|l| l.name == in_l.trim_start_matches('!'))
-        {
-            o.add_bool(0xBBA, true);
-            o.add_bool(0x7D2, in_l.starts_with('!'));
-            o.add_u32(0x44E, stable_obj_id(&l.id));
-        }
-        if let Some(out_l) = r.params.get("out-interface-list")
-            && let Some(l) = iface_lists
-                .iter()
-                .find(|l| l.name == out_l.trim_start_matches('!'))
-        {
-            o.add_bool(0xBBB, true);
-            o.add_bool(0x7D3, out_l.starts_with('!'));
-            o.add_u32(0x44F, stable_obj_id(&l.id));
-        }
-        let parse_v4_or_cidr = |raw: &str| -> Option<(Ipv4Addr, u8)> {
-            let s = raw.trim_start_matches('!').trim();
-            if let Some((std::net::IpAddr::V4(ip), pfx)) = openros_model::Value::parse_cidr(s) {
-                Some((ip, pfx))
-            } else if let Ok(ip) = Ipv4Addr::from_str(s) {
-                Some((ip, 32))
-            } else {
-                None
+            if let Some(p) = r.params.get("protocol")
+                && let Some(num) = proto_to_num(p)
+            {
+                o.add_bool(0x194, true);
+                o.add_bool(0x16, p.starts_with('!'));
+                o.add_u32(0x0B, num);
             }
+            if let Some(in_if) = r.params.get("in-interface")
+                && let Some(pos) = ifaces
+                    .iter()
+                    .position(|i| i.name == in_if.trim_start_matches('!'))
+            {
+                o.add_bool(0x190, true);
+                o.add_bool(0x19, in_if.starts_with('!'));
+                o.add_u32(0x01, (pos + 1) as u32);
+            }
+            if let Some(out_if) = r.params.get("out-interface")
+                && let Some(pos) = ifaces
+                    .iter()
+                    .position(|i| i.name == out_if.trim_start_matches('!'))
+            {
+                o.add_bool(0x191, true);
+                o.add_bool(0x1A, out_if.starts_with('!'));
+                o.add_u32(0x02, (pos + 1) as u32);
+            }
+            if let Some(in_l) = r.params.get("in-interface-list")
+                && let Some(l) = iface_lists
+                    .iter()
+                    .find(|l| l.name == in_l.trim_start_matches('!'))
+            {
+                o.add_bool(0xBBA, true);
+                o.add_bool(0x7D2, in_l.starts_with('!'));
+                o.add_u32(0x44E, stable_obj_id(&l.id));
+            }
+            if let Some(out_l) = r.params.get("out-interface-list")
+                && let Some(l) = iface_lists
+                    .iter()
+                    .find(|l| l.name == out_l.trim_start_matches('!'))
+            {
+                o.add_bool(0xBBB, true);
+                o.add_bool(0x7D3, out_l.starts_with('!'));
+                o.add_u32(0x44F, stable_obj_id(&l.id));
+            }
+            let parse_v4_or_cidr = |raw: &str| -> Option<(Ipv4Addr, u8)> {
+                let s = raw.trim_start_matches('!').trim();
+                if let Some((std::net::IpAddr::V4(ip), pfx)) = openros_model::Value::parse_cidr(s) {
+                    Some((ip, pfx))
+                } else if let Ok(ip) = Ipv4Addr::from_str(s) {
+                    Some((ip, 32))
+                } else {
+                    None
+                }
+            };
+            if let Some(src) = r.params.get("src-address")
+                && let Some((ip, pfx)) = parse_v4_or_cidr(src)
+            {
+                o.add_bool(0x1A2, true);
+                o.add_bool(0xC8, src.starts_with('!'));
+                o.add_u32(0x32, ipv4_to_le_u32(ip));
+                o.add_u32(0x33, prefix_to_mask_le(pfx));
+            }
+            if let Some(dst) = r.params.get("dst-address")
+                && let Some((ip, pfx)) = parse_v4_or_cidr(dst)
+            {
+                o.add_bool(0x1A3, true);
+                o.add_bool(0xCA, dst.starts_with('!'));
+                o.add_u32(0x34, ipv4_to_le_u32(ip));
+                o.add_u32(0x35, prefix_to_mask_le(pfx));
+            }
+            if let Some(sal) = r.params.get("src-address-list") {
+                o.add_bool(0x1B3, true);
+                o.add_bool(0xD5, sal.starts_with('!'));
+                o.add_string(0x59, sal.trim_start_matches('!'));
+            }
+            if let Some(dal) = r.params.get("dst-address-list") {
+                o.add_bool(0x1B4, true);
+                o.add_bool(0xD6, dal.starts_with('!'));
+                o.add_string(0x5A, dal.trim_start_matches('!'));
+            }
+            if let Some(sp) = r.params.get("src-port") {
+                let arr = parse_port_range_list(sp);
+                if !arr.is_empty() {
+                    o.add_bool(0x1B7, true);
+                    o.add_bool(0xD7, sp.starts_with('!'));
+                    o.add_u32_array(0x62, arr);
+                }
+            }
+            if let Some(dp) = r.params.get("dst-port") {
+                let arr = parse_port_range_list(dp);
+                if !arr.is_empty() {
+                    o.add_bool(0x1B8, true);
+                    o.add_bool(0xD8, dp.starts_with('!'));
+                    o.add_u32_array(0x63, arr);
+                }
+            }
+            if let Some(cs) = r.params.get("connection-state") {
+                let mask = conn_state_to_mask(cs);
+                if mask != 0 {
+                    o.add_bool(0x1A1, true);
+                    o.add_bool(0xE2, cs.starts_with('!'));
+                    o.add_u32(0x81, mask);
+                }
+            }
+            if let Some(jt) = r.params.get("jump-target") {
+                o.add_string(0x29, jt);
+            }
+            if let Some(to_a) = r.params.get("to-addresses") {
+                let (lo_s, hi_s) = to_a
+                    .split_once('-')
+                    .unwrap_or((to_a.as_str(), to_a.as_str()));
+                if let Ok(lo_ip) = Ipv4Addr::from_str(lo_s.split('/').next().unwrap_or(lo_s).trim())
+                {
+                    let hi_ip = Ipv4Addr::from_str(hi_s.split('/').next().unwrap_or(hi_s).trim())
+                        .unwrap_or(lo_ip);
+                    o.add_bool(0x3EE, true);
+                    o.add_u32(0x3E8, ipv4_to_le_u32(lo_ip));
+                    o.add_u32(0x3E9, ipv4_to_le_u32(hi_ip));
+                }
+            }
+            if let Some(to_p) = r.params.get("to-ports")
+                && let Ok(p) = to_p.split('-').next().unwrap_or(to_p).parse::<u32>()
+            {
+                o.add_bool(0x3EF, true);
+                o.add_u32(0x3EA, p);
+                o.add_u32(0x3EB, p);
+            }
+            if r.params.get("log").map(String::as_str) == Some("yes") {
+                o.add_bool(0x80, true);
+            }
+            if let Some(lp) = r.params.get("log-prefix") {
+                o.add_string(0x2D, lp);
+            }
+            o.add_bool(STD_DISABLED, r.disabled);
+            if !r.comment.is_empty() {
+                o.add_string(STD_COMMENT, &r.comment);
+            }
+            o
         };
-        if let Some(src) = r.params.get("src-address")
-            && let Some((ip, pfx)) = parse_v4_or_cidr(src)
-        {
-            o.add_bool(0x1A2, true);
-            o.add_bool(0xC8, src.starts_with('!'));
-            o.add_u32(0x32, ipv4_to_le_u32(ip));
-            o.add_u32(0x33, prefix_to_mask_le(pfx));
-        }
-        if let Some(dst) = r.params.get("dst-address")
-            && let Some((ip, pfx)) = parse_v4_or_cidr(dst)
-        {
-            o.add_bool(0x1A3, true);
-            o.add_bool(0xCA, dst.starts_with('!'));
-            o.add_u32(0x34, ipv4_to_le_u32(ip));
-            o.add_u32(0x35, prefix_to_mask_le(pfx));
-        }
-        if let Some(sal) = r.params.get("src-address-list") {
-            o.add_bool(0x1B3, true);
-            o.add_bool(0xD5, sal.starts_with('!'));
-            o.add_string(0x59, sal.trim_start_matches('!'));
-        }
-        if let Some(dal) = r.params.get("dst-address-list") {
-            o.add_bool(0x1B4, true);
-            o.add_bool(0xD6, dal.starts_with('!'));
-            o.add_string(0x5A, dal.trim_start_matches('!'));
-        }
-        if let Some(sp) = r.params.get("src-port") {
-            let arr = parse_port_range_list(sp);
-            if !arr.is_empty() {
-                o.add_bool(0x1B7, true);
-                o.add_bool(0xD7, sp.starts_with('!'));
-                o.add_u32_array(0x62, arr);
-            }
-        }
-        if let Some(dp) = r.params.get("dst-port") {
-            let arr = parse_port_range_list(dp);
-            if !arr.is_empty() {
-                o.add_bool(0x1B8, true);
-                o.add_bool(0xD8, dp.starts_with('!'));
-                o.add_u32_array(0x63, arr);
-            }
-        }
-        if let Some(cs) = r.params.get("connection-state") {
-            let mask = conn_state_to_mask(cs);
-            if mask != 0 {
-                o.add_bool(0x1A1, true);
-                o.add_bool(0xE2, cs.starts_with('!'));
-                o.add_u32(0x81, mask);
-            }
-        }
-        if let Some(jt) = r.params.get("jump-target") {
-            o.add_string(0x29, jt);
-        }
-        if let Some(to_a) = r.params.get("to-addresses") {
-            let (lo_s, hi_s) = to_a
-                .split_once('-')
-                .unwrap_or((to_a.as_str(), to_a.as_str()));
-            if let Ok(lo_ip) = Ipv4Addr::from_str(lo_s.split('/').next().unwrap_or(lo_s).trim()) {
-                let hi_ip = Ipv4Addr::from_str(hi_s.split('/').next().unwrap_or(hi_s).trim())
-                    .unwrap_or(lo_ip);
-                o.add_bool(0x3EE, true);
-                o.add_u32(0x3E8, ipv4_to_le_u32(lo_ip));
-                o.add_u32(0x3E9, ipv4_to_le_u32(hi_ip));
-            }
-        }
-        if let Some(to_p) = r.params.get("to-ports")
-            && let Ok(p) = to_p.split('-').next().unwrap_or(to_p).parse::<u32>()
-        {
-            o.add_bool(0x3EF, true);
-            o.add_u32(0x3EA, p);
-            o.add_u32(0x3EB, p);
-        }
-        if r.params.get("log").map(String::as_str) == Some("yes") {
-            o.add_bool(0x80, true);
-        }
-        if let Some(lp) = r.params.get("log-prefix") {
-            o.add_string(0x2D, lp);
-        }
-        o.add_bool(STD_DISABLED, r.disabled);
-        if !r.comment.is_empty() {
-            o.add_string(STD_COMMENT, &r.comment);
-        }
-        o
-    };
 
     let append_matchers = |parts: &mut Vec<String>,
                            ifaces: &[openros_sys::InterfaceRecord],
@@ -1106,7 +1175,11 @@ pub(crate) fn handle_firewall<B: SystemBackend>(
         if msg.get_bool(0x194) == Some(true)
             && let Some(p) = msg.get_u32(0x0B)
         {
-            let neg = if msg.get_bool(0x16) == Some(true) { "!" } else { "" };
+            let neg = if msg.get_bool(0x16) == Some(true) {
+                "!"
+            } else {
+                ""
+            };
             parts.push(format!("protocol={neg}{}", num_to_proto(p)));
         } else if msg.get_bool(0x194) == Some(false) {
             parts.push("protocol=".into());
@@ -1115,7 +1188,11 @@ pub(crate) fn handle_firewall<B: SystemBackend>(
             && let Some(id) = msg.get_u32(0x01)
             && let Some(iface) = ifaces.get(id.saturating_sub(1) as usize)
         {
-            let neg = if msg.get_bool(0x19) == Some(true) { "!" } else { "" };
+            let neg = if msg.get_bool(0x19) == Some(true) {
+                "!"
+            } else {
+                ""
+            };
             parts.push(format!("in-interface={neg}{}", iface.name));
         } else if msg.get_bool(0x190) == Some(false) {
             parts.push("in-interface=".into());
@@ -1124,7 +1201,11 @@ pub(crate) fn handle_firewall<B: SystemBackend>(
             && let Some(id) = msg.get_u32(0x02)
             && let Some(iface) = ifaces.get(id.saturating_sub(1) as usize)
         {
-            let neg = if msg.get_bool(0x1A) == Some(true) { "!" } else { "" };
+            let neg = if msg.get_bool(0x1A) == Some(true) {
+                "!"
+            } else {
+                ""
+            };
             parts.push(format!("out-interface={neg}{}", iface.name));
         } else if msg.get_bool(0x191) == Some(false) {
             parts.push("out-interface=".into());
@@ -1133,7 +1214,11 @@ pub(crate) fn handle_firewall<B: SystemBackend>(
             && let Some(id) = msg.get_u32(0x44E)
             && let Some(l) = iface_lists.iter().find(|l| stable_obj_id(&l.id) == id)
         {
-            let neg = if msg.get_bool(0x7D2) == Some(true) { "!" } else { "" };
+            let neg = if msg.get_bool(0x7D2) == Some(true) {
+                "!"
+            } else {
+                ""
+            };
             parts.push(format!("in-interface-list={neg}{}", l.name));
         } else if msg.get_bool(0xBBA) == Some(false) {
             parts.push("in-interface-list=".into());
@@ -1142,7 +1227,11 @@ pub(crate) fn handle_firewall<B: SystemBackend>(
             && let Some(id) = msg.get_u32(0x44F)
             && let Some(l) = iface_lists.iter().find(|l| stable_obj_id(&l.id) == id)
         {
-            let neg = if msg.get_bool(0x7D3) == Some(true) { "!" } else { "" };
+            let neg = if msg.get_bool(0x7D3) == Some(true) {
+                "!"
+            } else {
+                ""
+            };
             parts.push(format!("out-interface-list={neg}{}", l.name));
         } else if msg.get_bool(0xBBB) == Some(false) {
             parts.push("out-interface-list=".into());
@@ -1152,7 +1241,11 @@ pub(crate) fn handle_firewall<B: SystemBackend>(
         {
             let mask_u32 = msg.get_u32(0x33).unwrap_or(0xFFFF_FFFF);
             let pfx = u32::from(le_u32_to_ipv4(mask_u32)).leading_ones();
-            let neg = if msg.get_bool(0xC8) == Some(true) { "!" } else { "" };
+            let neg = if msg.get_bool(0xC8) == Some(true) {
+                "!"
+            } else {
+                ""
+            };
             parts.push(format!("src-address={neg}{}/{pfx}", le_u32_to_ipv4(ip_u32)));
         } else if msg.get_bool(0x1A2) == Some(false) {
             parts.push("src-address=".into());
@@ -1162,7 +1255,11 @@ pub(crate) fn handle_firewall<B: SystemBackend>(
         {
             let mask_u32 = msg.get_u32(0x35).unwrap_or(0xFFFF_FFFF);
             let pfx = u32::from(le_u32_to_ipv4(mask_u32)).leading_ones();
-            let neg = if msg.get_bool(0xCA) == Some(true) { "!" } else { "" };
+            let neg = if msg.get_bool(0xCA) == Some(true) {
+                "!"
+            } else {
+                ""
+            };
             parts.push(format!("dst-address={neg}{}/{pfx}", le_u32_to_ipv4(ip_u32)));
         } else if msg.get_bool(0x1A3) == Some(false) {
             parts.push("dst-address=".into());
@@ -1170,7 +1267,11 @@ pub(crate) fn handle_firewall<B: SystemBackend>(
         if msg.get_bool(0x1B3) == Some(true)
             && let Some(sal) = msg.get_text(0x59)
         {
-            let neg = if msg.get_bool(0xD5) == Some(true) { "!" } else { "" };
+            let neg = if msg.get_bool(0xD5) == Some(true) {
+                "!"
+            } else {
+                ""
+            };
             parts.push(format!("src-address-list={neg}{sal}"));
         } else if msg.get_bool(0x1B3) == Some(false) {
             parts.push("src-address-list=".into());
@@ -1178,7 +1279,11 @@ pub(crate) fn handle_firewall<B: SystemBackend>(
         if msg.get_bool(0x1B4) == Some(true)
             && let Some(dal) = msg.get_text(0x5A)
         {
-            let neg = if msg.get_bool(0xD6) == Some(true) { "!" } else { "" };
+            let neg = if msg.get_bool(0xD6) == Some(true) {
+                "!"
+            } else {
+                ""
+            };
             parts.push(format!("dst-address-list={neg}{dal}"));
         } else if msg.get_bool(0x1B4) == Some(false) {
             parts.push("dst-address-list=".into());
@@ -1188,7 +1293,11 @@ pub(crate) fn handle_firewall<B: SystemBackend>(
         {
             let p = format_port_range_list(arr);
             if !p.is_empty() {
-                let neg = if msg.get_bool(0xD7) == Some(true) { "!" } else { "" };
+                let neg = if msg.get_bool(0xD7) == Some(true) {
+                    "!"
+                } else {
+                    ""
+                };
                 parts.push(format!("src-port={neg}{p}"));
             }
         } else if msg.get_bool(0x1B7) == Some(false) {
@@ -1199,7 +1308,11 @@ pub(crate) fn handle_firewall<B: SystemBackend>(
         {
             let p = format_port_range_list(arr);
             if !p.is_empty() {
-                let neg = if msg.get_bool(0xD8) == Some(true) { "!" } else { "" };
+                let neg = if msg.get_bool(0xD8) == Some(true) {
+                    "!"
+                } else {
+                    ""
+                };
                 parts.push(format!("dst-port={neg}{p}"));
             }
         } else if msg.get_bool(0x1B8) == Some(false) {
@@ -1210,7 +1323,11 @@ pub(crate) fn handle_firewall<B: SystemBackend>(
         {
             let cs = mask_to_conn_state(mask);
             if !cs.is_empty() {
-                let neg = if msg.get_bool(0xE2) == Some(true) { "!" } else { "" };
+                let neg = if msg.get_bool(0xE2) == Some(true) {
+                    "!"
+                } else {
+                    ""
+                };
                 parts.push(format!("connection-state={neg}{cs}"));
             }
         } else if msg.get_bool(0x1A1) == Some(false) {
@@ -1267,7 +1384,13 @@ pub(crate) fn handle_firewall<B: SystemBackend>(
                         .get(i + 1)
                         .map(|n| stable_obj_id(&n.id))
                         .unwrap_or(0xFFFF_FFFF);
-                    encode_rule(r, next_id, &ifaces, &iface_lists, &session.fw_counter_offsets)
+                    encode_rule(
+                        r,
+                        next_id,
+                        &ifaces,
+                        &iface_lists,
+                        &session.fw_counter_offsets,
+                    )
                 })
                 .collect();
             list_reply(msg, objs)
@@ -1441,7 +1564,10 @@ pub(crate) fn handle_firewall<B: SystemBackend>(
                     .unwrap_or(rules.len().saturating_sub(1))
             };
             if let Err(e) = guard.execute(
-                &format!("/ip firewall {table} move {} destination={dest_idx}", src_rec.id),
+                &format!(
+                    "/ip firewall {table} move {} destination={dest_idx}",
+                    src_rec.id
+                ),
                 &session.username,
             ) {
                 return error_reply(msg, ERR_FAILED, &e);
@@ -1474,7 +1600,9 @@ pub(crate) fn handle_firewall<B: SystemBackend>(
                 if let Some(r) = rules.iter().find(|r| stable_obj_id(&r.id) == id)
                     && let Some(&(pkts, bytes)) = counters.get(&r.id)
                 {
-                    session.fw_counter_offsets.insert(r.id.clone(), (pkts, bytes));
+                    session
+                        .fw_counter_offsets
+                        .insert(r.id.clone(), (pkts, bytes));
                 }
             }
             let mut rep = base_reply(msg);
@@ -1961,7 +2089,11 @@ fn handle_dhcp_setup_wizard<B: SystemBackend>(
     let raw_net = st.get_u32(0x15).unwrap_or(0);
     let raw_mask = st.get_u32(0x16).unwrap_or(0);
     if raw_net == 0 || raw_mask == 0 {
-        return error_reply(msg, ERR_FAILED, "Enter a valid DHCP Address Space (e.g. 192.168.88.0/24)");
+        return error_reply(
+            msg,
+            ERR_FAILED,
+            "Enter a valid DHCP Address Space (e.g. 192.168.88.0/24)",
+        );
     }
     let mask_be = u32::from(le_u32_to_ipv4(raw_mask));
     let prefix = mask_be.leading_ones() as u8;
@@ -1989,10 +2121,7 @@ fn handle_dhcp_setup_wizard<B: SystemBackend>(
     }
 
     // Page 3+: Gateway (u1f = 0x1F)
-    let gw_ip = st
-        .get_u32(0x1F)
-        .filter(|&v| v != 0)
-        .map(le_u32_to_ipv4);
+    let gw_ip = st.get_u32(0x1F).filter(|&v| v != 0).map(le_u32_to_ipv4);
     if let Some(gw) = gw_ip
         && (u32::from(gw) & mask_be) != net_u32
     {
@@ -2010,10 +2139,7 @@ fn handle_dhcp_setup_wizard<B: SystemBackend>(
     }
 
     // Page 4: DHCP Relay (u29 = 0x29)
-    let relay_ip = st
-        .get_u32(0x29)
-        .filter(|&v| v != 0)
-        .map(le_u32_to_ipv4);
+    let relay_ip = st.get_u32(0x29).filter(|&v| v != 0).map(le_u32_to_ipv4);
     if page == 4 && relay_ip.is_none() {
         return error_reply(msg, ERR_FAILED, "Enter the DHCP Relay IPv4 address");
     }
@@ -2038,7 +2164,11 @@ fn handle_dhcp_setup_wizard<B: SystemBackend>(
         .unwrap_or_default();
     if page == 5 {
         if ranges.is_empty() {
-            return error_reply(msg, ERR_FAILED, "Enter at least one address range to give out");
+            return error_reply(
+                msg,
+                ERR_FAILED,
+                "Enter at least one address range to give out",
+            );
         }
         if st.get_bool(0x3E).is_none() {
             set_bool(&mut st, 0x3E, true);
@@ -2169,7 +2299,9 @@ pub(crate) fn handle_dhcp_servers<B: SystemBackend>(
                 .collect();
             if cmd == STD_GET {
                 if let Some(target_id) = msg.get_u32(STD_ID)
-                    && let Some(found) = objs.into_iter().find(|o| o.get_u32(STD_ID) == Some(target_id))
+                    && let Some(found) = objs
+                        .into_iter()
+                        .find(|o| o.get_u32(STD_ID) == Some(target_id))
                 {
                     let mut rep = base_reply(msg);
                     rep.fields.extend(found.fields);
@@ -2366,7 +2498,9 @@ pub(crate) fn handle_dhcp_networks<B: SystemBackend>(
             let objs: Vec<M2Message> = nets.iter().map(encode_dhcp_network_obj).collect();
             if cmd == STD_GET {
                 if let Some(target_id) = msg.get_u32(STD_ID)
-                    && let Some(found) = objs.into_iter().find(|o| o.get_u32(STD_ID) == Some(target_id))
+                    && let Some(found) = objs
+                        .into_iter()
+                        .find(|o| o.get_u32(STD_ID) == Some(target_id))
                 {
                     let mut rep = base_reply(msg);
                     rep.fields.extend(found.fields);
@@ -2661,7 +2795,9 @@ pub(crate) fn handle_dhcp_leases<B: SystemBackend>(
             let objs = build_dhcp_lease_objs(&servers, &leases, &live);
             if cmd == STD_GET {
                 if let Some(target_id) = msg.get_u32(STD_ID)
-                    && let Some(found) = objs.into_iter().find(|o| o.get_u32(STD_ID) == Some(target_id))
+                    && let Some(found) = objs
+                        .into_iter()
+                        .find(|o| o.get_u32(STD_ID) == Some(target_id))
                 {
                     let mut rep = base_reply(msg);
                     rep.fields.extend(found.fields);
@@ -2849,7 +2985,10 @@ pub(crate) fn handle_dhcp_config<B: SystemBackend>(
                 .unwrap_or(300);
             let mut rep = base_reply(msg);
             rep.add_u32(0x01, store_secs);
-            rep.add_bool(0x03, row.get("accounting").map(String::as_str) == Some("yes"));
+            rep.add_bool(
+                0x03,
+                row.get("accounting").map(String::as_str) == Some("yes"),
+            );
             rep.add_u32(
                 0x02,
                 row.get("interim-update")
@@ -3246,7 +3385,10 @@ pub(crate) fn handle_dhcp_option_matcher<B: SystemBackend>(
                             0
                         },
                     );
-                    o.add_bool(STD_DISABLED, r.get("disabled").map(String::as_str) == Some("yes"));
+                    o.add_bool(
+                        STD_DISABLED,
+                        r.get("disabled").map(String::as_str) == Some("yes"),
+                    );
                     if let Some(c) = r.get("comment").filter(|s| !s.is_empty()) {
                         o.add_string(STD_COMMENT, c);
                     }
@@ -3362,7 +3504,11 @@ pub(crate) fn handle_dhcp_option_matcher<B: SystemBackend>(
             base_reply(msg)
         }
         STD_SUBSCRIBE | STD_UNSUBSCRIBE => base_reply(msg),
-        _ => error_reply(msg, ERR_UNSUPPORTED, "Unsupported dhcp option matcher command"),
+        _ => error_reply(
+            msg,
+            ERR_UNSUPPORTED,
+            "Unsupported dhcp option matcher command",
+        ),
     }
 }
 
@@ -3393,15 +3539,15 @@ pub(crate) fn handle_dhcp_alerts<B: SystemBackend>(
                         o.add_u32(0x01, (pos + 1) as u32);
                     }
                     if let Some(t) = r.get("alert-timeout") {
-                        o.add_u32(
-                            0x04,
-                            openros_daemons::dhcp_server::parse_lease_time_secs(t),
-                        );
+                        o.add_u32(0x04, openros_daemons::dhcp_server::parse_lease_time_secs(t));
                     }
                     if let Some(sc) = r.get("on-alert") {
                         o.add_string(0x03, sc);
                     }
-                    o.add_bool(STD_DISABLED, r.get("disabled").map(String::as_str) == Some("yes"));
+                    o.add_bool(
+                        STD_DISABLED,
+                        r.get("disabled").map(String::as_str) == Some("yes"),
+                    );
                     if let Some(c) = r.get("comment").filter(|s| !s.is_empty()) {
                         o.add_string(STD_COMMENT, c);
                     }
@@ -3592,7 +3738,10 @@ pub(crate) fn handle_dhcp_relays<B: SystemBackend>(
                     if let Some(pos) = iface_found {
                         o.add_u32(0x01, (pos + 1) as u32);
                     }
-                    let vrf_name = r.get("dhcp-server-vrf").map(String::as_str).unwrap_or("main");
+                    let vrf_name = r
+                        .get("dhcp-server-vrf")
+                        .map(String::as_str)
+                        .unwrap_or("main");
                     o.add_u32(0x08, vrf_name_to_id(vrf_name, &vrfs));
                     let srv_ips: Vec<u32> = r
                         .get("dhcp-server")
@@ -3738,10 +3887,11 @@ pub(crate) fn handle_dhcp_relays<B: SystemBackend>(
             let vrfs = g.backend().list_vrfs();
             let rows = g.backend().list_generic("ip/dhcp-relay");
             for id in &ids {
-                let Some(ex) = rows
-                    .iter()
-                    .find(|r| r.get(".id").map(|s| stable_obj_id(s) == *id).unwrap_or(false))
-                else {
+                let Some(ex) = rows.iter().find(|r| {
+                    r.get(".id")
+                        .map(|s| stable_obj_id(s) == *id)
+                        .unwrap_or(false)
+                }) else {
                     continue;
                 };
                 let Some(rid) = ex.get(".id").cloned() else {
@@ -3767,7 +3917,11 @@ pub(crate) fn handle_dhcp_relays<B: SystemBackend>(
                 if let Some(d) = msg.get_u32(0x05) {
                     patch.insert(
                         "delay-threshold".into(),
-                        if d == 0 { String::new() } else { format!("{d}s") },
+                        if d == 0 {
+                            String::new()
+                        } else {
+                            format!("{d}s")
+                        },
                     );
                 }
                 if let Some(la) = msg.get_u32(0x04) {
@@ -4052,11 +4206,7 @@ pub(crate) fn handle_dns_settings<B: SystemBackend>(
             if servers_out.is_none()
                 && let Some(ips) = msg.get_u32_array(0x01)
             {
-                servers_out = Some(
-                    ips.iter()
-                        .map(|&v| le_u32_to_ipv4(v).to_string())
-                        .collect(),
-                );
+                servers_out = Some(ips.iter().map(|&v| le_u32_to_ipv4(v).to_string()).collect());
             }
             if let Some(list) = servers_out {
                 parts.push(format!("servers={}", list.join(",")));
@@ -4080,7 +4230,6 @@ pub(crate) fn handle_dns_settings<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 pub(crate) fn handle_dns_static<B: SystemBackend>(
     session: &SessionState,
@@ -4227,10 +4376,7 @@ pub(crate) fn handle_scripts<B: SystemBackend>(
                     .unwrap_or((idx + 1) as u32);
                 let name = r.get("name").map(String::as_str).unwrap_or("");
                 let src = r.get("source").map(String::as_str).unwrap_or("");
-                let runs: u32 = r
-                    .get("run-count")
-                    .and_then(|v| v.parse().ok())
-                    .unwrap_or(0);
+                let runs: u32 = r.get("run-count").and_then(|v| v.parse().ok()).unwrap_or(0);
                 o.add_u32(STD_ID, id);
                 o.add_string(STD_NAME, name);
                 o.add_string(0x66, name);
@@ -4276,10 +4422,11 @@ pub(crate) fn handle_scripts<B: SystemBackend>(
             };
             let mut guard = engine.lock().expect("engine mutex poisoned");
             let rows = guard.backend().list_generic("system/script");
-            let Some(row) = rows
-                .iter()
-                .find(|r| r.get(".id").map(|s| stable_obj_id(s) == id).unwrap_or(false))
-            else {
+            let Some(row) = rows.iter().find(|r| {
+                r.get(".id")
+                    .map(|s| stable_obj_id(s) == id)
+                    .unwrap_or(false)
+            }) else {
                 return error_reply(msg, ERR_NO_ITEM, "Script not found");
             };
             let rid = row.get(".id").cloned().unwrap_or_default();
@@ -4301,14 +4448,16 @@ pub(crate) fn handle_scripts<B: SystemBackend>(
             };
             let mut guard = engine.lock().expect("engine mutex poisoned");
             let rows = guard.backend().list_generic("system/script");
-            let Some(row) = rows
-                .iter()
-                .find(|r| r.get(".id").map(|s| stable_obj_id(s) == id).unwrap_or(false))
-            else {
+            let Some(row) = rows.iter().find(|r| {
+                r.get(".id")
+                    .map(|s| stable_obj_id(s) == id)
+                    .unwrap_or(false)
+            }) else {
                 return error_reply(msg, ERR_NO_ITEM, "Script not found");
             };
             let rid = row.get(".id").cloned().unwrap_or_default();
-            if let Err(e) = guard.execute(&format!("/system script remove {rid}"), &session.username)
+            if let Err(e) =
+                guard.execute(&format!("/system script remove {rid}"), &session.username)
             {
                 return error_reply(msg, ERR_FAILED, &e);
             }
@@ -4321,10 +4470,11 @@ pub(crate) fn handle_scripts<B: SystemBackend>(
             };
             let mut guard = engine.lock().expect("engine mutex poisoned");
             let rows = guard.backend().list_generic("system/script");
-            let Some(row) = rows
-                .iter()
-                .find(|r| r.get(".id").map(|s| stable_obj_id(s) == id).unwrap_or(false))
-            else {
+            let Some(row) = rows.iter().find(|r| {
+                r.get(".id")
+                    .map(|s| stable_obj_id(s) == id)
+                    .unwrap_or(false)
+            }) else {
                 return error_reply(msg, ERR_NO_ITEM, "Script not found");
             };
             let name = row.get("name").cloned().unwrap_or_default();
@@ -4384,16 +4534,18 @@ pub(crate) fn handle_scheduler<B: SystemBackend>(
             };
             let mut guard = engine.lock().expect("engine mutex poisoned");
             let rows = guard.backend().list_generic("system/scheduler");
-            let Some(row) = rows
-                .iter()
-                .find(|r| r.get(".id").map(|s| stable_obj_id(s) == id).unwrap_or(false))
-            else {
+            let Some(row) = rows.iter().find(|r| {
+                r.get(".id")
+                    .map(|s| stable_obj_id(s) == id)
+                    .unwrap_or(false)
+            }) else {
                 return error_reply(msg, ERR_NO_ITEM, "Schedule not found");
             };
             let rid = row.get(".id").cloned().unwrap_or_default();
-            if let Err(e) =
-                guard.execute(&format!("/system scheduler remove {rid}"), &session.username)
-            {
+            if let Err(e) = guard.execute(
+                &format!("/system scheduler remove {rid}"),
+                &session.username,
+            ) {
                 return error_reply(msg, ERR_FAILED, &e);
             }
             base_reply(msg)
@@ -4402,7 +4554,6 @@ pub(crate) fn handle_scheduler<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 // ---- Log ([3, 4], [3, 3] topics, [3, 5] buffers) & Logging Actions ([3, 1]) / Rules ([3, 2]) ----
 
@@ -4521,12 +4672,16 @@ pub(crate) fn handle_log<B: SystemBackend>(
             u32::MAX
         };
         o.add_u32(STD_NEXT, next_id);
-        let local_epoch = (i64::from(*epoch) + i64::from(tz_offset_secs))
-            .clamp(0, i64::from(u32::MAX)) as u32;
+        let local_epoch =
+            (i64::from(*epoch) + i64::from(tz_offset_secs)).clamp(0, i64::from(u32::MAX)) as u32;
         o.add_u32(0x01, local_epoch);
         o.add_string(0x02, "memory");
         let mut topic_ids: Vec<u32> = Vec::new();
-        for tok in topic_str.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        for tok in topic_str
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             if let Some(tid) = topic_name_to_id(tok)
                 && !topic_ids.contains(&tid)
             {
@@ -4686,7 +4841,6 @@ pub(crate) fn handle_logging_actions<B: SystemBackend>(
     }
 }
 
-
 pub(crate) fn handle_logging_rules<B: SystemBackend>(
     session: &SessionState,
     msg: &M2Message,
@@ -4796,7 +4950,6 @@ pub(crate) fn handle_logging_rules<B: SystemBackend>(
     }
 }
 
-
 // ---- DNS Cache ([14, 1]), Adlist ([14, 5]), Forwarders ([14, 6]) ----
 
 pub(crate) fn handle_dns_cache<B: SystemBackend>(
@@ -4864,7 +5017,6 @@ pub(crate) fn handle_dns_cache<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 pub(crate) fn handle_dns_adlist<B: SystemBackend>(
     session: &SessionState,
@@ -5012,10 +5164,7 @@ pub(crate) fn handle_dns_adlist<B: SystemBackend>(
                     let s = r.get(".id")?;
                     (stable_obj_id(s) == id).then(|| s.clone())
                 }) {
-                    let _ = g.execute(
-                        &format!("/ip dns adlist remove {rid}"),
-                        &session.username,
-                    );
+                    let _ = g.execute(&format!("/ip dns adlist remove {rid}"), &session.username);
                 }
             }
             let mut rep = base_reply(msg);
@@ -5034,7 +5183,6 @@ pub(crate) fn handle_dns_adlist<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 pub(crate) fn handle_dns_forwarders<B: SystemBackend>(
     session: &SessionState,
@@ -5147,7 +5295,6 @@ pub(crate) fn handle_dns_forwarders<B: SystemBackend>(
     }
 }
 
-
 // ---- Files ([72] and [72, 5]) ----
 
 pub(crate) fn handle_files<B: SystemBackend>(
@@ -5254,7 +5401,6 @@ pub(crate) fn handle_files<B: SystemBackend>(
     }
 }
 
-
 // ---- WireGuard Peers ([20, 110]) ----
 
 fn encode_wg_addr(raw: &str) -> Option<M2Message> {
@@ -5295,9 +5441,7 @@ fn decode_wg_addr(sub: &M2Message) -> Option<String> {
         return Some(host.trim().to_string());
     }
     let fam = sub.get_u32(0xFEFF1F);
-    if fam == Some(2)
-        || (fam.is_none() && sub.get_ip6(0xFEFF21).is_some())
-    {
+    if fam == Some(2) || (fam.is_none() && sub.get_ip6(0xFEFF21).is_some()) {
         if let Some(raw6) = sub.get_ip6(0xFEFF21) {
             let ip = std::net::Ipv6Addr::from(raw6);
             return Some(match sub.get_u32(0xFEFF25) {
@@ -5349,7 +5493,8 @@ fn decode_wg_addr_list(msg: &M2Message, field_id: u32) -> Option<String> {
     if found { Some(parts.join(",")) } else { None }
 }
 
-fn read_live_wg_peer_stats() -> std::collections::BTreeMap<(String, String), (String, u32, u64, u64, u32)> {
+fn read_live_wg_peer_stats()
+-> std::collections::BTreeMap<(String, String), (String, u32, u64, u64, u32)> {
     let mut map = std::collections::BTreeMap::new();
     let wg = if std::path::Path::new("/usr/bin/wg").exists() {
         "/usr/bin/wg"
@@ -5445,7 +5590,10 @@ fn render_wg_client_config(
         .filter(|s| !s.is_empty())
         .map(String::as_str)
         .unwrap_or("0.0.0.0/0, ::/0");
-    lines.push(format!("AllowedIPs = {}", client_allowed.replace(',', ", ")));
+    lines.push(format!(
+        "AllowedIPs = {}",
+        client_allowed.replace(',', ", ")
+    ));
     if let Some(ep) = peer.get("client-endpoint").filter(|s| !s.is_empty()) {
         let host = if ep.contains(':') && !ep.starts_with('[') {
             format!("[{ep}]")
@@ -5827,7 +5975,10 @@ pub(crate) fn handle_wireguard_peers<B: SystemBackend>(
                     return error_reply(msg, ERR_NO_ITEM, "Peer not found");
                 };
                 let raw_id = row.get(".id").cloned().unwrap_or_default();
-                let cmd_str = format!("/interface wireguard peers set {raw_id} {}", parts.join(" "));
+                let cmd_str = format!(
+                    "/interface wireguard peers set {raw_id} {}",
+                    parts.join(" ")
+                );
                 if let Err(e) = guard.execute(&cmd_str, &session.username) {
                     return error_reply(msg, ERR_FAILED, &e);
                 }
@@ -5869,7 +6020,6 @@ pub(crate) fn handle_wireguard_peers<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 // ---- Simple Queues ([20, 9]), Queue Types ([20, 10]), & Queue Tree ([20, 12]) ----
 
@@ -5918,7 +6068,10 @@ fn code_to_queue_type_kind(c: u32) -> &'static str {
     }
 }
 
-fn resolve_qtype_id(qtype_name: &str, qt_rows: &[std::collections::BTreeMap<String, String>]) -> u32 {
+fn resolve_qtype_id(
+    qtype_name: &str,
+    qt_rows: &[std::collections::BTreeMap<String, String>],
+) -> u32 {
     let trimmed = qtype_name.trim();
     if trimmed.is_empty() {
         return DEFAULT_SMALL_QT_ID;
@@ -6102,13 +6255,16 @@ fn encode_simple_queue_obj(
     }
 
     // Priority (u36 / u4c)
-    let (p_up, p_down) = parse_pair_str(r.get("priority").map(String::as_str).unwrap_or("8/8"), "8");
+    let (p_up, p_down) =
+        parse_pair_str(r.get("priority").map(String::as_str).unwrap_or("8/8"), "8");
     o.add_u32(0x36, p_up.parse::<u32>().unwrap_or(8).clamp(1, 8));
     o.add_u32(0x4C, p_down.parse::<u32>().unwrap_or(8).clamp(1, 8));
 
     // Bucket Size (u37 / u4d, scale 1000)
     let (bs_up, bs_down) = parse_pair_str(
-        r.get("bucket-size").map(String::as_str).unwrap_or("0.1/0.1"),
+        r.get("bucket-size")
+            .map(String::as_str)
+            .unwrap_or("0.1/0.1"),
         "0.1",
     );
     let parse_bucket = |s: &str| -> u32 {
@@ -6242,7 +6398,10 @@ pub(crate) fn handle_simple_queues<B: SystemBackend>(
                 openros_qos::read_tc_class_stats(&names)
             };
             if let Some((idx, r)) = rows.iter().enumerate().find(|(i, r)| {
-                let id = r.get(".id").map(|s| stable_obj_id(s)).unwrap_or((*i + 1) as u32);
+                let id = r
+                    .get(".id")
+                    .map(|s| stable_obj_id(s))
+                    .unwrap_or((*i + 1) as u32);
                 ids.contains(&id)
             }) {
                 let mut rep = base_reply(msg);
@@ -6377,8 +6536,14 @@ pub(crate) fn handle_simple_queues<B: SystemBackend>(
                         .unwrap_or("8/8"),
                     "8",
                 );
-                let u = msg.get_u32(0x36).unwrap_or_else(|| cu.parse().unwrap_or(8)).clamp(1, 8);
-                let d = msg.get_u32(0x4C).unwrap_or_else(|| cd.parse().unwrap_or(8)).clamp(1, 8);
+                let u = msg
+                    .get_u32(0x36)
+                    .unwrap_or_else(|| cu.parse().unwrap_or(8))
+                    .clamp(1, 8);
+                let d = msg
+                    .get_u32(0x4C)
+                    .unwrap_or_else(|| cd.parse().unwrap_or(8))
+                    .clamp(1, 8);
                 parts.push(format!("priority=\"{u}/{d}\""));
             }
 
@@ -6547,7 +6712,9 @@ fn encode_queue_type_obj(idx: usize, r: &std::collections::BTreeMap<String, Stri
         3 => {
             o.add_u32(
                 0x12D,
-                r.get("red-limit").and_then(|s| s.parse().ok()).unwrap_or(60),
+                r.get("red-limit")
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(60),
             );
             o.add_u32(
                 0x12F,
@@ -6563,7 +6730,9 @@ fn encode_queue_type_obj(idx: usize, r: &std::collections::BTreeMap<String, Stri
             );
             o.add_u32(
                 0x130,
-                r.get("red-burst").and_then(|s| s.parse().ok()).unwrap_or(20),
+                r.get("red-burst")
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(20),
             );
             o.add_u32(
                 0x131,
@@ -6595,7 +6764,9 @@ fn encode_queue_type_obj(idx: usize, r: &std::collections::BTreeMap<String, Stri
             o.add_u32(0x1F5, rate);
             o.add_u32(
                 0x1F6,
-                r.get("pcq-limit").and_then(|s| s.parse().ok()).unwrap_or(50),
+                r.get("pcq-limit")
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(50),
             );
             o.add_u32(
                 0x1F8,
@@ -6675,7 +6846,10 @@ pub(crate) fn handle_queue_types<B: SystemBackend>(
                 guard.backend().list_generic("queue/type")
             };
             if let Some((idx, r)) = rows.iter().enumerate().find(|(i, r)| {
-                let id = r.get(".id").map(|s| stable_obj_id(s)).unwrap_or((*i + 1) as u32);
+                let id = r
+                    .get(".id")
+                    .map(|s| stable_obj_id(s))
+                    .unwrap_or((*i + 1) as u32);
                 ids.contains(&id)
             }) {
                 let mut rep = base_reply(msg);
@@ -6714,7 +6888,10 @@ pub(crate) fn handle_queue_types<B: SystemBackend>(
                 parts.push(format!("sfq-allot={v}"));
             }
             if let Some(v) = msg.get_u32(0x1F5) {
-                parts.push(format!("pcq-rate={}", openros_qos::format_rate_bps(u64::from(v))));
+                parts.push(format!(
+                    "pcq-rate={}",
+                    openros_qos::format_rate_bps(u64::from(v))
+                ));
             }
             if let Some(v) = msg.get_u32(0x1F6) {
                 parts.push(format!("pcq-limit={v}"));
@@ -6966,9 +7143,7 @@ pub(crate) fn handle_queue_tree<B: SystemBackend>(
             let objs: Vec<M2Message> = rows
                 .iter()
                 .enumerate()
-                .map(|(idx, r)| {
-                    encode_queue_tree_obj(idx, r, &rows, &ifaces, &qt_rows, &tc_stats)
-                })
+                .map(|(idx, r)| encode_queue_tree_obj(idx, r, &rows, &ifaces, &qt_rows, &tc_stats))
                 .collect();
             list_reply(msg, objs)
         }
@@ -6991,7 +7166,10 @@ pub(crate) fn handle_queue_tree<B: SystemBackend>(
                 openros_qos::read_tc_class_stats(&names)
             };
             if let Some((idx, r)) = rows.iter().enumerate().find(|(i, r)| {
-                let id = r.get(".id").map(|s| stable_obj_id(s)).unwrap_or((*i + 1) as u32);
+                let id = r
+                    .get(".id")
+                    .map(|s| stable_obj_id(s))
+                    .unwrap_or((*i + 1) as u32);
                 ids.contains(&id)
             }) {
                 let mut rep = base_reply(msg);
@@ -7057,7 +7235,10 @@ pub(crate) fn handle_queue_tree<B: SystemBackend>(
                 parts.push(format!("burst-limit={}", openros_qos::format_rate_bps(v)));
             }
             if let Some(v) = msg.get_u64(0xDA) {
-                parts.push(format!("burst-threshold={}", openros_qos::format_rate_bps(v)));
+                parts.push(format!(
+                    "burst-threshold={}",
+                    openros_qos::format_rate_bps(v)
+                ));
             }
             if let Some(v) = msg.get_u32(0x43) {
                 parts.push(format!("burst-time={v}s"));
@@ -7142,7 +7323,6 @@ pub(crate) fn handle_queue_tree<B: SystemBackend>(
     }
 }
 
-
 // ---- NTP Client ([47, 1]) ----
 
 fn make_ntp_addr_msg(host: &str) -> M2Message {
@@ -7193,7 +7373,13 @@ pub(crate) fn handle_ntp_client<B: SystemBackend>(
             let status_code = match row.get("status").map(String::as_str).unwrap_or("stopped") {
                 "synchronized" => 2,
                 "waiting" => 1,
-                _ => if enabled { 1 } else { 0 },
+                _ => {
+                    if enabled {
+                        1
+                    } else {
+                        0
+                    }
+                }
             };
             let mut rep = base_reply(msg);
             rep.add_bool(0x04, enabled);
@@ -7290,7 +7476,6 @@ pub(crate) fn handle_ntp_client<B: SystemBackend>(
     }
 }
 
-
 pub(crate) fn handle_ntp_servers<B: SystemBackend>(
     session: &SessionState,
     msg: &M2Message,
@@ -7343,7 +7528,10 @@ pub(crate) fn handle_ntp_servers<B: SystemBackend>(
                 srvs.push(addr.clone());
             }
             if let Err(e) = g.execute(
-                &format!("/system ntp client set servers=\"{}\"", escape_q(&srvs.join(","))),
+                &format!(
+                    "/system ntp client set servers=\"{}\"",
+                    escape_q(&srvs.join(","))
+                ),
                 &session.username,
             ) {
                 return error_reply(msg, ERR_FAILED, &e);
@@ -7360,7 +7548,10 @@ pub(crate) fn handle_ntp_servers<B: SystemBackend>(
                 .filter(|s| !ids.contains(&stable_obj_id(s)))
                 .collect();
             let _ = g.execute(
-                &format!("/system ntp client set servers=\"{}\"", escape_q(&srvs.join(","))),
+                &format!(
+                    "/system ntp client set servers=\"{}\"",
+                    escape_q(&srvs.join(","))
+                ),
                 &session.username,
             );
             let mut rep = base_reply(msg);
@@ -7372,7 +7563,6 @@ pub(crate) fn handle_ntp_servers<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 // ---- System Resources Sub-Windows: Hardware ([6, 2]), CPU ([24, 2] LIST), IRQ ([20, 57]), RPS ([20, 58]) ----
 
@@ -7478,7 +7668,6 @@ pub(crate) fn handle_disks<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 pub(crate) fn handle_resources_hardware(msg: &M2Message) -> M2Message {
     let mut objs = Vec::new();
@@ -7682,7 +7871,11 @@ pub(crate) fn handle_resources_irq<B: SystemBackend>(
         let mut lines = raw.lines();
         let cpu_cols = lines
             .next()
-            .map(|h| h.split_whitespace().filter(|t| t.starts_with("CPU")).count())
+            .map(|h| {
+                h.split_whitespace()
+                    .filter(|t| t.starts_with("CPU"))
+                    .count()
+            })
             .unwrap_or(1)
             .max(1);
         for line in lines {
@@ -7791,7 +7984,6 @@ pub(crate) fn handle_resources_rps<B: SystemBackend>(
     }
 }
 
-
 // ---- Tier 4: BGP ([44, 34]), Routing Filters ([44, 81]), Routing Tables ([44, 20]), IPsec Peers ([85, 4]), Torch ([45, 5]) ----
 
 #[allow(dead_code)]
@@ -7834,12 +8026,16 @@ pub(crate) fn handle_bgp_connections<B: SystemBackend>(
             if let Some(id) = msg.get_u32(STD_ID) {
                 let mut g = engine.lock().expect("engine mutex poisoned");
                 let rows = g.backend().list_generic("routing/bgp/connection");
-                if let Some(row) = rows
-                    .iter()
-                    .find(|r| r.get(".id").map(|s| stable_obj_id(s) == id).unwrap_or(false))
-                    && let Some(rid) = row.get(".id").cloned()
+                if let Some(row) = rows.iter().find(|r| {
+                    r.get(".id")
+                        .map(|s| stable_obj_id(s) == id)
+                        .unwrap_or(false)
+                }) && let Some(rid) = row.get(".id").cloned()
                 {
-                    let _ = g.execute(&format!("/routing bgp connection remove {rid}"), &session.username);
+                    let _ = g.execute(
+                        &format!("/routing bgp connection remove {rid}"),
+                        &session.username,
+                    );
                 }
             }
             base_reply(msg)
@@ -7847,7 +8043,6 @@ pub(crate) fn handle_bgp_connections<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 #[allow(dead_code)]
 pub(crate) fn handle_routing_filters<B: SystemBackend>(
@@ -7887,12 +8082,16 @@ pub(crate) fn handle_routing_filters<B: SystemBackend>(
             if let Some(id) = msg.get_u32(STD_ID) {
                 let mut g = engine.lock().expect("engine mutex poisoned");
                 let rows = g.backend().list_generic("routing/filter/rule");
-                if let Some(row) = rows
-                    .iter()
-                    .find(|r| r.get(".id").map(|s| stable_obj_id(s) == id).unwrap_or(false))
-                    && let Some(rid) = row.get(".id").cloned()
+                if let Some(row) = rows.iter().find(|r| {
+                    r.get(".id")
+                        .map(|s| stable_obj_id(s) == id)
+                        .unwrap_or(false)
+                }) && let Some(rid) = row.get(".id").cloned()
                 {
-                    let _ = g.execute(&format!("/routing filter rule remove {rid}"), &session.username);
+                    let _ = g.execute(
+                        &format!("/routing filter rule remove {rid}"),
+                        &session.username,
+                    );
                 }
             }
             base_reply(msg)
@@ -7900,7 +8099,6 @@ pub(crate) fn handle_routing_filters<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 pub(crate) fn handle_routing_tables<B: SystemBackend>(
     session: &SessionState,
@@ -7931,7 +8129,11 @@ pub(crate) fn handle_routing_tables<B: SystemBackend>(
                     .get(".id")
                     .map(|s| stable_obj_id(s))
                     .unwrap_or((idx + 2) as u32);
-                let id = if raw_id <= 1 { (idx + 2) as u32 } else { raw_id };
+                let id = if raw_id <= 1 {
+                    (idx + 2) as u32
+                } else {
+                    raw_id
+                };
                 o.add_u32(STD_ID, id);
                 o.add_string(STD_NAME, name);
                 o.add_bool(0x02, r.get("fib").map(String::as_str) != Some("no"));
@@ -7985,7 +8187,6 @@ pub(crate) fn handle_routing_tables<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 pub(crate) fn encode_torch_snapshot(
     snap: &openros_daemons::torch::TorchSnapshot,
@@ -8049,7 +8250,10 @@ pub(crate) fn encode_torch_snapshot(
 fn parse_torch_filter(msg: &M2Message) -> openros_daemons::torch::TorchFilter {
     let show_src_ip = msg.get_bool(0x64).unwrap_or(true);
     let src_ipv4 = if show_src_ip {
-        let net = msg.get_u32(0x02).map(le_u32_to_ipv4).unwrap_or(Ipv4Addr::UNSPECIFIED);
+        let net = msg
+            .get_u32(0x02)
+            .map(le_u32_to_ipv4)
+            .unwrap_or(Ipv4Addr::UNSPECIFIED);
         let mask = msg
             .get_u32(0x03)
             .map(|raw| u32::from(le_u32_to_ipv4(raw)))
@@ -8066,7 +8270,10 @@ fn parse_torch_filter(msg: &M2Message) -> openros_daemons::torch::TorchFilter {
 
     let show_dst_ip = msg.get_bool(0x65).unwrap_or(true);
     let dst_ipv4 = if show_dst_ip {
-        let net = msg.get_u32(0x05).map(le_u32_to_ipv4).unwrap_or(Ipv4Addr::UNSPECIFIED);
+        let net = msg
+            .get_u32(0x05)
+            .map(le_u32_to_ipv4)
+            .unwrap_or(Ipv4Addr::UNSPECIFIED);
         let mask = msg
             .get_u32(0x06)
             .map(|raw| u32::from(le_u32_to_ipv4(raw)))
@@ -8200,7 +8407,10 @@ pub(crate) fn handle_torch<B: SystemBackend>(
                     .map(|i| i.name.clone())
                     .unwrap_or_else(|| "ether1".to_string())
             };
-            let timeout_ms = msg.get_u32(0x00FE_0011).unwrap_or(3000).clamp(1000, 3_600_000);
+            let timeout_ms = msg
+                .get_u32(0x00FE_0011)
+                .unwrap_or(3000)
+                .clamp(1000, 3_600_000);
             let filter = parse_torch_filter(msg);
             // Cap concurrent Torch captures per WinBox session
             while session.torch_tasks.len() >= 4 {
@@ -8392,10 +8602,11 @@ pub(crate) fn handle_routing_rules<B: SystemBackend>(
             if let Some(id) = msg.get_u32(STD_ID) {
                 let mut g = engine.lock().expect("engine mutex poisoned");
                 let rows = g.backend().list_generic("routing/rule");
-                if let Some(row) = rows
-                    .iter()
-                    .find(|r| r.get(".id").map(|s| stable_obj_id(s) == id).unwrap_or(false))
-                    && let Some(rid) = row.get(".id").cloned()
+                if let Some(row) = rows.iter().find(|r| {
+                    r.get(".id")
+                        .map(|s| stable_obj_id(s) == id)
+                        .unwrap_or(false)
+                }) && let Some(rid) = row.get(".id").cloned()
                 {
                     let _ = g.execute(&format!("/routing rule remove {rid}"), &session.username);
                 }
@@ -8405,7 +8616,6 @@ pub(crate) fn handle_routing_rules<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 // ---- Tier 6: Neighbors ([10,1]), Bridge VLANs ([16,13]), Bridge Hosts ([16,3]), IPv6 Neighbors ([20,38]), IPv6 Firewall ([20,42]/[20,48]) ----
 
@@ -8782,8 +8992,7 @@ pub(crate) fn handle_bridge_vlans<B: SystemBackend>(
                     parts.push(format!("comment=\"{}\"", c.replace('"', "\\\"")));
                 }
                 if !parts.is_empty() {
-                    let cmd_str =
-                        format!("/interface bridge vlan set {rid} {}", parts.join(" "));
+                    let cmd_str = format!("/interface bridge vlan set {rid} {}", parts.join(" "));
                     if let Err(e) = g.execute(&cmd_str, &session.username) {
                         return error_reply(msg, ERR_FAILED, &e);
                     }
@@ -8824,7 +9033,6 @@ pub(crate) fn handle_bridge_vlans<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 pub(crate) fn handle_bridge_hosts<B: SystemBackend>(
     session: &SessionState,
@@ -9054,8 +9262,11 @@ pub(crate) fn handle_ipv6_firewall_table<B: SystemBackend>(
                     o.add_string(0x12, dal);
                 }
                 let (raw_pkts, raw_bytes) = counters.get(&rid).copied().unwrap_or((0, 0));
-                let (off_pkts, off_bytes) =
-                    session.fw_counter_offsets.get(&rid).copied().unwrap_or((0, 0));
+                let (off_pkts, off_bytes) = session
+                    .fw_counter_offsets
+                    .get(&rid)
+                    .copied()
+                    .unwrap_or((0, 0));
                 o.add_u64(0x2710, raw_bytes.saturating_sub(off_bytes));
                 o.add_u64(0x2711, raw_pkts.saturating_sub(off_pkts));
                 o.add_bool(
@@ -9096,7 +9307,9 @@ pub(crate) fn handle_ipv6_firewall_table<B: SystemBackend>(
                 let g = engine.lock().expect("engine mutex poisoned");
                 g.backend().list_interfaces()
             };
-            let mut parts = vec![format!("/ipv6 firewall {table} add chain={chain} action={action}")];
+            let mut parts = vec![format!(
+                "/ipv6 firewall {table} add chain={chain} action={action}"
+            )];
             if let Err(e) = append_ipv6_fw_matchers(msg, &ifaces, &mut parts) {
                 return error_reply(msg, ERR_FAILED, &e);
             }
@@ -9130,10 +9343,11 @@ pub(crate) fn handle_ipv6_firewall_table<B: SystemBackend>(
             let ifaces = g.backend().list_interfaces();
             for &id in &ids {
                 let rows = g.backend().list_generic(&menu);
-                if let Some(row) = rows
-                    .iter()
-                    .find(|r| r.get(".id").map(|s| stable_obj_id(s) == id).unwrap_or(false))
-                    && let Some(rid) = row.get(".id").cloned()
+                if let Some(row) = rows.iter().find(|r| {
+                    r.get(".id")
+                        .map(|s| stable_obj_id(s) == id)
+                        .unwrap_or(false)
+                }) && let Some(rid) = row.get(".id").cloned()
                 {
                     let mut parts = vec![format!("/ipv6 firewall {table} set {rid}")];
                     if let Some(c) = msg.get_text(0x27) {
@@ -9176,10 +9390,11 @@ pub(crate) fn handle_ipv6_firewall_table<B: SystemBackend>(
             let mut g = engine.lock().expect("engine mutex poisoned");
             for &id in &ids {
                 let rows = g.backend().list_generic(&menu);
-                if let Some(row) = rows
-                    .iter()
-                    .find(|r| r.get(".id").map(|s| stable_obj_id(s) == id).unwrap_or(false))
-                    && let Some(rid) = row.get(".id").cloned()
+                if let Some(row) = rows.iter().find(|r| {
+                    r.get(".id")
+                        .map(|s| stable_obj_id(s) == id)
+                        .unwrap_or(false)
+                }) && let Some(rid) = row.get(".id").cloned()
                 {
                     session.fw_counter_offsets.remove(&rid);
                     let _ = g.execute(
@@ -9205,7 +9420,9 @@ pub(crate) fn handle_ipv6_firewall_table<B: SystemBackend>(
                     && (cmd == 1 || ids.contains(&stable_obj_id(rid)))
                     && let Some(&(pkts, bytes)) = counters.get(rid)
                 {
-                    session.fw_counter_offsets.insert(rid.clone(), (pkts, bytes));
+                    session
+                        .fw_counter_offsets
+                        .insert(rid.clone(), (pkts, bytes));
                 }
             }
             base_reply(msg)
@@ -9213,7 +9430,6 @@ pub(crate) fn handle_ipv6_firewall_table<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 // ---- System Clock ([24, 0]) & TimeZone dropdown ([24, 7]) ----
 
@@ -9362,7 +9578,6 @@ pub(crate) fn handle_system_clock<B: SystemBackend>(
     }
 }
 
-
 // ---- Tier 7 WinBox 4 Windows: Note ([24,33]), Health ([24,29]/[24,14]), Watchdog ([129,1]), Supout ([24,25]), SNMP ([34]/[34,1]/[34,2]), Certificates ([19,1]), Netwatch ([51,1]) ----
 
 pub(crate) fn handle_system_note<B: SystemBackend>(
@@ -9382,7 +9597,10 @@ pub(crate) fn handle_system_note<B: SystemBackend>(
                     .unwrap_or_default()
             };
             let mut rep = base_reply(msg);
-            rep.add_bool(0x01, saved.get("show-at-login").map(String::as_str) != Some("no"));
+            rep.add_bool(
+                0x01,
+                saved.get("show-at-login").map(String::as_str) != Some("no"),
+            );
             rep.add_bool(
                 0x03,
                 saved.get("show-at-cli-login").map(String::as_str) != Some("no"),
@@ -9402,7 +9620,10 @@ pub(crate) fn handle_system_note<B: SystemBackend>(
                 parts.push(format!("show-at-login={}", if v { "yes" } else { "no" }));
             }
             if let Some(v) = msg.get_bool(0x03) {
-                parts.push(format!("show-at-cli-login={}", if v { "yes" } else { "no" }));
+                parts.push(format!(
+                    "show-at-cli-login={}",
+                    if v { "yes" } else { "no" }
+                ));
             }
             if let Some(n) = msg.get_text(0x02) {
                 parts.push(format!("note=\"{}\"", n.replace('"', "\\\"")));
@@ -9419,7 +9640,6 @@ pub(crate) fn handle_system_note<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 pub(crate) fn handle_system_health(msg: &M2Message, cmd: u32, to: &[u32]) -> M2Message {
     if to == [24, 14] {
@@ -9525,7 +9745,6 @@ pub(crate) fn handle_system_watchdog<B: SystemBackend>(
     }
 }
 
-
 pub(crate) fn handle_supout<B: SystemBackend>(
     session: &SessionState,
     msg: &M2Message,
@@ -9538,7 +9757,10 @@ pub(crate) fn handle_supout<B: SystemBackend>(
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "supout.rif".into());
         let mut g = engine.lock().expect("engine mutex poisoned");
-        let _ = g.execute(&format!("/system sup-output name=\"{name}\""), &session.username);
+        let _ = g.execute(
+            &format!("/system sup-output name=\"{name}\""),
+            &session.username,
+        );
         let mut rep = base_reply(msg);
         rep.add_u32(0x01, 100);
         return rep;
@@ -9565,9 +9787,15 @@ pub(crate) fn handle_snmp_settings<B: SystemBackend>(
                     .unwrap_or_default()
             };
             let mut rep = base_reply(msg);
-            rep.add_bool(0x01, saved.get("enabled").map(String::as_str) == Some("yes"));
+            rep.add_bool(
+                0x01,
+                saved.get("enabled").map(String::as_str) == Some("yes"),
+            );
             rep.add_string(0x02, saved.get("contact").map(String::as_str).unwrap_or(""));
-            rep.add_string(0x03, saved.get("location").map(String::as_str).unwrap_or(""));
+            rep.add_string(
+                0x03,
+                saved.get("location").map(String::as_str).unwrap_or(""),
+            );
             rep.add_string(0x1E, "80003a8c044f524f53");
             rep.add_u32(0x11, 1); // trap-community public
             rep.add_u32(0x12, 1); // v2c
@@ -9594,7 +9822,6 @@ pub(crate) fn handle_snmp_settings<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 pub(crate) fn handle_snmp_communities<B: SystemBackend>(
     session: &SessionState,
@@ -9668,10 +9895,7 @@ pub(crate) fn handle_snmp_communities<B: SystemBackend>(
                     let s = r.get(".id")?;
                     (stable_obj_id(s) == id).then(|| s.clone())
                 }) {
-                    let _ = g.execute(
-                        &format!("/snmp community remove {rid}"),
-                        &session.username,
-                    );
+                    let _ = g.execute(&format!("/snmp community remove {rid}"), &session.username);
                 }
             }
             let mut rep = base_reply(msg);
@@ -9683,7 +9907,6 @@ pub(crate) fn handle_snmp_communities<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 pub(crate) fn handle_snmp_traps(msg: &M2Message, cmd: u32) -> M2Message {
     if cmd != STD_LIST {
@@ -9706,10 +9929,7 @@ fn encode_cert_obj(idx: usize, r: &std::collections::BTreeMap<String, String>) -
         .unwrap_or((idx + 1) as u32);
     let name = r.get("name").map(String::as_str).unwrap_or("cert");
     let cn = r.get("common-name").map(String::as_str).unwrap_or(name);
-    let has_cert = r
-        .get("fingerprint")
-        .map(|s| !s.is_empty())
-        .unwrap_or(false)
+    let has_cert = r.get("fingerprint").map(|s| !s.is_empty()).unwrap_or(false)
         || r.get("status").map(String::as_str) == Some("signed");
     let trusted = r.get("trusted").map(String::as_str) == Some("yes") || has_cert;
 
@@ -9949,7 +10169,8 @@ pub(crate) fn handle_certificates<B: SystemBackend>(
                 if let Some(rid) = rows.iter().find_map(|r| {
                     let s = r.get(".id")?;
                     (stable_obj_id(s) == id).then(|| s.clone())
-                }) && let Err(e) = g.execute(&format!("/certificate sign {rid}"), &session.username)
+                }) && let Err(e) =
+                    g.execute(&format!("/certificate sign {rid}"), &session.username)
                 {
                     return error_reply(msg, ERR_FAILED, &e);
                 }
@@ -10007,7 +10228,6 @@ pub(crate) fn handle_certificates<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 pub(crate) fn handle_netwatch<B: SystemBackend>(
     session: &SessionState,
@@ -10171,10 +10391,7 @@ pub(crate) fn handle_netwatch<B: SystemBackend>(
                     let s = r.get(".id")?;
                     (stable_obj_id(s) == id).then(|| s.clone())
                 }) {
-                    let _ = g.execute(
-                        &format!("/tool netwatch remove {rid}"),
-                        &session.username,
-                    );
+                    let _ = g.execute(&format!("/tool netwatch remove {rid}"), &session.username);
                 }
             }
             let mut rep = base_reply(msg);
@@ -10186,7 +10403,6 @@ pub(crate) fn handle_netwatch<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 // ---- Live Background Tools: Ping ([22]) & Traceroute ([26]) ----
 
@@ -10245,7 +10461,10 @@ fn parse_ping_reply_line(line: &str) -> Option<(Option<Ipv4Addr>, u32, u32, u32)
     let host_ip = line
         .split("from ")
         .nth(1)
-        .and_then(|rest| rest.split([':', ' ', '(', ')']).find(|t| Ipv4Addr::from_str(t).is_ok()))
+        .and_then(|rest| {
+            rest.split([':', ' ', '(', ')'])
+                .find(|t| Ipv4Addr::from_str(t).is_ok())
+        })
         .and_then(|s| Ipv4Addr::from_str(s).ok());
     let ttl = line
         .split("ttl=")
@@ -10263,11 +10482,7 @@ fn parse_ping_reply_line(line: &str) -> Option<(Option<Ipv4Addr>, u32, u32, u32)
     Some((host_ip, size, ttl, rtt_us))
 }
 
-pub(crate) fn handle_ping_tool(
-    session: &mut SessionState,
-    msg: &M2Message,
-    cmd: u32,
-) -> M2Message {
+pub(crate) fn handle_ping_tool(session: &mut SessionState, msg: &M2Message, cmd: u32) -> M2Message {
     match cmd {
         STD_START => {
             let Some(target) = extract_tool_target(msg, 0x16) else {
@@ -10361,8 +10576,10 @@ pub(crate) fn handle_ping_tool(
                         if !rtts.is_empty() {
                             st.min_us = rtts.iter().copied().min();
                             st.max_us = rtts.iter().copied().max();
-                            st.avg_us = Some((rtts.iter().map(|&v| u64::from(v)).sum::<u64>()
-                                / rtts.len() as u64) as u32);
+                            st.avg_us = Some(
+                                (rtts.iter().map(|&v| u64::from(v)).sum::<u64>()
+                                    / rtts.len() as u64) as u32,
+                            );
                         }
                     }
                     if sent < limit {
@@ -10379,13 +10596,9 @@ pub(crate) fn handle_ping_tool(
                 st.done = true;
             });
 
-            session.live_tasks.insert(
-                task_id,
-                LiveTask {
-                    stop_flag,
-                    inner,
-                },
-            );
+            session
+                .live_tasks
+                .insert(task_id, LiveTask { stop_flag, inner });
             let mut rep = base_reply(msg);
             rep.add_u32(STD_ID, task_id);
             rep
@@ -10464,7 +10677,6 @@ pub(crate) fn handle_ping_tool(
         _ => base_reply(msg),
     }
 }
-
 
 fn parse_traceroute_hop_line(line: &str) -> Option<M2Message> {
     let toks: Vec<&str> = line.split_whitespace().collect();
@@ -10558,9 +10770,15 @@ pub(crate) fn handle_traceroute_tool(
             {
                 return error_reply(msg, ERR_FAILED, "Invalid Traceroute target");
             }
-            let max_hops = msg.get_u32(0x10).filter(|&h| (1..=64).contains(&h)).unwrap_or(20);
+            let max_hops = msg
+                .get_u32(0x10)
+                .filter(|&h| (1..=64).contains(&h))
+                .unwrap_or(20);
             let proto_udp = msg.get_u32(0x07) == Some(1);
-            let port = msg.get_u32(0x04).filter(|&p| (1..=65535).contains(&p)).unwrap_or(33434);
+            let port = msg
+                .get_u32(0x04)
+                .filter(|&p| (1..=65535).contains(&p))
+                .unwrap_or(33434);
             let use_dns = msg.get_bool(0x0E) == Some(true);
             let timeout_s = msg
                 .get_u32(0x03)
@@ -10638,13 +10856,9 @@ pub(crate) fn handle_traceroute_tool(
                 st.done = true;
             });
 
-            session.live_tasks.insert(
-                task_id,
-                LiveTask {
-                    stop_flag,
-                    inner,
-                },
-            );
+            session
+                .live_tasks
+                .insert(task_id, LiveTask { stop_flag, inner });
             let mut rep = base_reply(msg);
             rep.add_u32(STD_ID, task_id);
             rep
@@ -10687,7 +10901,6 @@ pub(crate) fn handle_traceroute_tool(
     }
 }
 
-
 pub(crate) fn handle_ipv6_address_lists<B: SystemBackend>(
     session: &SessionState,
     msg: &M2Message,
@@ -10726,10 +10939,11 @@ pub(crate) fn handle_ipv6_address_lists<B: SystemBackend>(
             if let Some(id) = msg.get_u32(STD_ID) {
                 let mut g = engine.lock().expect("engine mutex poisoned");
                 let rows = g.backend().list_generic("ipv6/firewall/address-list");
-                if let Some(row) = rows
-                    .iter()
-                    .find(|r| r.get(".id").map(|s| stable_obj_id(s) == id).unwrap_or(false))
-                    && let Some(rid) = row.get(".id").cloned()
+                if let Some(row) = rows.iter().find(|r| {
+                    r.get(".id")
+                        .map(|s| stable_obj_id(s) == id)
+                        .unwrap_or(false)
+                }) && let Some(rid) = row.get(".id").cloned()
                 {
                     let _ = g.execute(
                         &format!("/ipv6 firewall address-list remove {rid}"),
@@ -10742,7 +10956,6 @@ pub(crate) fn handle_ipv6_address_lists<B: SystemBackend>(
         _ => base_reply(msg),
     }
 }
-
 
 // ---- IP Pools ([84, 2]) & IP Pool Used Addresses ([84, 1]) ----
 
@@ -10826,7 +11039,9 @@ pub(crate) fn handle_ip_pools<B: SystemBackend>(
                 .collect();
             if cmd == STD_GET {
                 if let Some(target_id) = msg.get_u32(STD_ID)
-                    && let Some(found) = objs.into_iter().find(|o| o.get_u32(STD_ID) == Some(target_id))
+                    && let Some(found) = objs
+                        .into_iter()
+                        .find(|o| o.get_u32(STD_ID) == Some(target_id))
                 {
                     let mut rep = base_reply(msg);
                     rep.fields.extend(found.fields);
@@ -10975,7 +11190,9 @@ pub(crate) fn handle_ip_pool_used<B: SystemBackend>(
             }
             if cmd == STD_GET {
                 if let Some(target_id) = msg.get_u32(STD_ID)
-                    && let Some(found) = objs.into_iter().find(|o| o.get_u32(STD_ID) == Some(target_id))
+                    && let Some(found) = objs
+                        .into_iter()
+                        .find(|o| o.get_u32(STD_ID) == Some(target_id))
                 {
                     let mut rep = base_reply(msg);
                     rep.fields.extend(found.fields);
@@ -11004,10 +11221,7 @@ fn ppp_profile_wire_id(row: &std::collections::BTreeMap<String, String>) -> u32 
     match row.get("name").map(String::as_str) {
         Some("default") => 0,
         Some("default-encryption") => PPP_DEFAULT_ENC_ID,
-        _ => row
-            .get(".id")
-            .map(|s| stable_obj_id(s))
-            .unwrap_or(1),
+        _ => row.get(".id").map(|s| stable_obj_id(s)).unwrap_or(1),
     }
 }
 
@@ -11110,10 +11324,7 @@ fn decode_ppp_service(code: u32) -> &'static str {
     }
 }
 
-fn cert_wire_id_by_name(
-    certs: &[std::collections::BTreeMap<String, String>],
-    name: &str,
-) -> u32 {
+fn cert_wire_id_by_name(certs: &[std::collections::BTreeMap<String, String>], name: &str) -> u32 {
     if name.is_empty() || name == "none" {
         return BUILTIN_TLS_CERT_ID;
     }
@@ -11124,7 +11335,11 @@ fn cert_wire_id_by_name(
         .iter()
         .enumerate()
         .find(|(_, c)| c.get("name").map(String::as_str) == Some(name))
-        .map(|(i, c)| c.get(".id").map(|s| stable_obj_id(s)).unwrap_or((i + 1) as u32))
+        .map(|(i, c)| {
+            c.get(".id")
+                .map(|s| stable_obj_id(s))
+                .unwrap_or((i + 1) as u32)
+        })
         .unwrap_or(BUILTIN_TLS_CERT_ID)
 }
 
@@ -11165,7 +11380,11 @@ fn encode_ppp_profile_obj(
     o.add_bool(STD_DEFAULT, is_default);
 
     // Local Address: opt b6b, union (u7 ipaddr | u8 pool enm)
-    let local = r.get("local-address").map(String::as_str).unwrap_or("").trim();
+    let local = r
+        .get("local-address")
+        .map(String::as_str)
+        .unwrap_or("")
+        .trim();
     if !local.is_empty() && local != "none" {
         if let Some(pool) = pools.iter().find(|p| p.name == local) {
             o.add_bool(0x6B, true);
@@ -11181,7 +11400,11 @@ fn encode_ppp_profile_obj(
     }
 
     // Remote Address: opt b6e, union (ua ipaddr | u9 pool enm)
-    let remote = r.get("remote-address").map(String::as_str).unwrap_or("").trim();
+    let remote = r
+        .get("remote-address")
+        .map(String::as_str)
+        .unwrap_or("")
+        .trim();
     if !remote.is_empty() && remote != "none" {
         if let Some(pool) = pools.iter().find(|p| p.name == remote) {
             o.add_bool(0x6E, true);
@@ -11238,11 +11461,19 @@ fn encode_ppp_profile_obj(
     o.add_u32(0x1F, PPP_UNSET); // Use MPLS
     o.add_u32(
         0x17,
-        encode_ppp_tristate(r.get("use-compression").map(String::as_str).unwrap_or("default")),
+        encode_ppp_tristate(
+            r.get("use-compression")
+                .map(String::as_str)
+                .unwrap_or("default"),
+        ),
     );
     o.add_u32(
         0x18,
-        encode_ppp_tristate(r.get("use-encryption").map(String::as_str).unwrap_or("default")),
+        encode_ppp_tristate(
+            r.get("use-encryption")
+                .map(String::as_str)
+                .unwrap_or("default"),
+        ),
     );
     o.add_u32(
         0x19,
@@ -11327,7 +11558,10 @@ fn extract_profile_updates(
         parts.push(format!("dns-server=\"{}\"", s.join(",")));
     }
     if let Some(wins) = msg.get_u32_array(0x13) {
-        let s: Vec<String> = wins.iter().map(|&u| le_u32_to_ipv4(u).to_string()).collect();
+        let s: Vec<String> = wins
+            .iter()
+            .map(|&u| le_u32_to_ipv4(u).to_string())
+            .collect();
         parts.push(format!("wins-server=\"{}\"", s.join(",")));
     }
     if let Some(v) = msg.get_u32(0x1B) {
@@ -11387,7 +11621,9 @@ pub(crate) fn handle_ppp_profiles<B: SystemBackend>(
                 .collect();
             if cmd == STD_GET {
                 if let Some(target_id) = msg.get_u32(STD_ID)
-                    && let Some(found) = objs.into_iter().find(|o| o.get_u32(STD_ID) == Some(target_id))
+                    && let Some(found) = objs
+                        .into_iter()
+                        .find(|o| o.get_u32(STD_ID) == Some(target_id))
                 {
                     let mut rep = base_reply(msg);
                     rep.fields.extend(found.fields);
@@ -11410,7 +11646,10 @@ pub(crate) fn handle_ppp_profiles<B: SystemBackend>(
                 let n = g.backend().list_generic("ppp/profile").len() + 1;
                 parts.insert(0, format!("name=\"profile{n}\""));
             }
-            match g.execute(&format!("/ppp profile add {}", parts.join(" ")), &session.username) {
+            match g.execute(
+                &format!("/ppp profile add {}", parts.join(" ")),
+                &session.username,
+            ) {
                 Ok(out) => {
                     let id = out
                         .rows
@@ -11551,7 +11790,9 @@ pub(crate) fn handle_ppp_secrets<B: SystemBackend>(
                 .collect();
             if cmd == STD_GET {
                 if let Some(target_id) = msg.get_u32(STD_ID)
-                    && let Some(found) = objs.into_iter().find(|o| o.get_u32(STD_ID) == Some(target_id))
+                    && let Some(found) = objs
+                        .into_iter()
+                        .find(|o| o.get_u32(STD_ID) == Some(target_id))
                 {
                     let mut rep = base_reply(msg);
                     rep.fields.extend(found.fields);
@@ -11607,7 +11848,10 @@ pub(crate) fn handle_ppp_secrets<B: SystemBackend>(
             if let Some(c) = msg.get_text(STD_COMMENT) {
                 parts.push(format!("comment=\"{}\"", escape_q(&c)));
             }
-            match g.execute(&format!("/ppp secret add {}", parts.join(" ")), &session.username) {
+            match g.execute(
+                &format!("/ppp secret add {}", parts.join(" ")),
+                &session.username,
+            ) {
                 Ok(out) => {
                     let id = out
                         .rows
@@ -11769,7 +12013,9 @@ pub(crate) fn handle_ppp_active<B: SystemBackend>(
             }
             if cmd == STD_GET {
                 if let Some(target_id) = msg.get_u32(STD_ID)
-                    && let Some(found) = objs.into_iter().find(|o| o.get_u32(STD_ID) == Some(target_id))
+                    && let Some(found) = objs
+                        .into_iter()
+                        .find(|o| o.get_u32(STD_ID) == Some(target_id))
                 {
                     let mut rep = base_reply(msg);
                     rep.fields.extend(found.fields);
@@ -11831,8 +12077,14 @@ pub(crate) fn handle_ppp_aaa<B: SystemBackend>(
                     .unwrap_or_default()
             };
             let mut rep = base_reply(msg);
-            rep.add_bool(0x01, row.get("use-radius").map(String::as_str) == Some("yes"));
-            rep.add_bool(0x02, row.get("accounting").map(String::as_str) != Some("no"));
+            rep.add_bool(
+                0x01,
+                row.get("use-radius").map(String::as_str) == Some("yes"),
+            );
+            rep.add_bool(
+                0x02,
+                row.get("accounting").map(String::as_str) != Some("no"),
+            );
             rep.add_bool(0x04, false);
             rep.add_bool(0x05, false);
             let iu: u32 = row
@@ -11855,9 +12107,10 @@ pub(crate) fn handle_ppp_aaa<B: SystemBackend>(
             }
             if !parts.is_empty() {
                 let mut g = engine.lock().expect("engine mutex poisoned");
-                if let Err(e) =
-                    g.execute(&format!("/ppp aaa set {}", parts.join(" ")), &session.username)
-                {
+                if let Err(e) = g.execute(
+                    &format!("/ppp aaa set {}", parts.join(" ")),
+                    &session.username,
+                ) {
                     return error_reply(msg, ERR_FAILED, &e);
                 }
             }
@@ -11890,11 +12143,15 @@ pub(crate) fn handle_pptp_server<B: SystemBackend>(
             rep.add_bool(0xC8, row.get("enabled").map(String::as_str) == Some("yes"));
             rep.add_u32(
                 0xCA,
-                row.get("max-mtu").and_then(|s| s.parse().ok()).unwrap_or(1450),
+                row.get("max-mtu")
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(1450),
             );
             rep.add_u32(
                 0xCB,
-                row.get("max-mru").and_then(|s| s.parse().ok()).unwrap_or(1450),
+                row.get("max-mru")
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(1450),
             );
             rep.add_u32(
                 0xCF,
@@ -11995,11 +12252,15 @@ pub(crate) fn handle_l2tp_server<B: SystemBackend>(
             rep.add_u32(0xDF, proto);
             rep.add_u32(
                 0xCA,
-                row.get("max-mtu").and_then(|s| s.parse().ok()).unwrap_or(1450),
+                row.get("max-mtu")
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(1450),
             );
             rep.add_u32(
                 0xCB,
-                row.get("max-mru").and_then(|s| s.parse().ok()).unwrap_or(1450),
+                row.get("max-mru")
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(1450),
             );
             rep.add_u32(
                 0xCE,
@@ -12018,7 +12279,9 @@ pub(crate) fn handle_l2tp_server<B: SystemBackend>(
             rep.add_u32(0xCC, ppp_profile_id_by_name(&profiles, dp));
             rep.add_u32(
                 0xD2,
-                row.get("max-sessions").and_then(|s| s.parse().ok()).unwrap_or(0),
+                row.get("max-sessions")
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(0),
             );
             rep.add_u32(
                 0xCD,
@@ -12128,7 +12391,8 @@ pub(crate) fn handle_l2tp_secrets<B: SystemBackend>(
         STD_LIST | STD_GET => {
             let rows = {
                 let g = engine.lock().expect("engine mutex poisoned");
-                g.backend().list_generic("interface/l2tp-server/l2tp-secret")
+                g.backend()
+                    .list_generic("interface/l2tp-server/l2tp-secret")
             };
             let mut objs = Vec::new();
             for r in &rows {
@@ -12136,7 +12400,9 @@ pub(crate) fn handle_l2tp_secrets<B: SystemBackend>(
                 o.add_u32(STD_ID, r.get(".id").map(|s| stable_obj_id(s)).unwrap_or(1));
                 let addr = r.get("address").map(String::as_str).unwrap_or("0.0.0.0/0");
                 o.add_string(STD_NAME, addr);
-                if let Some((std::net::IpAddr::V4(ip), pfx)) = openros_model::Value::parse_cidr(addr) {
+                if let Some((std::net::IpAddr::V4(ip), pfx)) =
+                    openros_model::Value::parse_cidr(addr)
+                {
                     o.add_u32(0x01, ipv4_to_le_u32(ip));
                     o.add_u32(0x02, prefix_to_mask_le(pfx));
                 } else if let Ok(ip) = Ipv4Addr::from_str(addr) {
@@ -12151,7 +12417,9 @@ pub(crate) fn handle_l2tp_secrets<B: SystemBackend>(
             }
             if cmd == STD_GET {
                 if let Some(target_id) = msg.get_u32(STD_ID)
-                    && let Some(found) = objs.into_iter().find(|o| o.get_u32(STD_ID) == Some(target_id))
+                    && let Some(found) = objs
+                        .into_iter()
+                        .find(|o| o.get_u32(STD_ID) == Some(target_id))
                 {
                     let mut rep = base_reply(msg);
                     rep.fields.extend(found.fields);
@@ -12169,10 +12437,7 @@ pub(crate) fn handle_l2tp_secrets<B: SystemBackend>(
         STD_ADD => {
             let addr = if let Some(ip_u32) = msg.get_u32(0x01) {
                 let ip = le_u32_to_ipv4(ip_u32);
-                let pfx = msg
-                    .get_u32(0x02)
-                    .map(|m| m.count_ones())
-                    .unwrap_or(32);
+                let pfx = msg.get_u32(0x02).map(|m| m.count_ones()).unwrap_or(32);
                 format!("{ip}/{pfx}")
             } else {
                 "0.0.0.0/0".into()
@@ -12204,7 +12469,9 @@ pub(crate) fn handle_l2tp_secrets<B: SystemBackend>(
         STD_REMOVE => {
             let ids = msg.get_target_ids();
             let mut g = engine.lock().expect("engine mutex poisoned");
-            let rows = g.backend().list_generic("interface/l2tp-server/l2tp-secret");
+            let rows = g
+                .backend()
+                .list_generic("interface/l2tp-server/l2tp-secret");
             for id in &ids {
                 if let Some(row) = rows
                     .iter()
@@ -12255,11 +12522,15 @@ pub(crate) fn handle_sstp_server<B: SystemBackend>(
             );
             rep.add_u32(
                 0x02,
-                row.get("max-mtu").and_then(|s| s.parse().ok()).unwrap_or(1500),
+                row.get("max-mtu")
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(1500),
             );
             rep.add_u32(
                 0x05,
-                row.get("max-mru").and_then(|s| s.parse().ok()).unwrap_or(1500),
+                row.get("max-mru")
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(1500),
             );
             rep.add_u32(
                 0x0A,
@@ -12449,7 +12720,9 @@ pub(crate) fn handle_ovpn_servers<B: SystemBackend>(
                 );
                 o.add_u32(
                     0xCA,
-                    r.get("max-mtu").and_then(|s| s.parse().ok()).unwrap_or(1500),
+                    r.get("max-mtu")
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or(1500),
                 );
                 o.add_u32(
                     0xD0,
@@ -12493,7 +12766,9 @@ pub(crate) fn handle_ovpn_servers<B: SystemBackend>(
             }
             if cmd == STD_GET {
                 if let Some(target_id) = msg.get_u32(STD_ID)
-                    && let Some(found) = objs.into_iter().find(|o| o.get_u32(STD_ID) == Some(target_id))
+                    && let Some(found) = objs
+                        .into_iter()
+                        .find(|o| o.get_u32(STD_ID) == Some(target_id))
                 {
                     let mut rep = base_reply(msg);
                     rep.fields.extend(found.fields);
@@ -12807,11 +13082,15 @@ pub(crate) fn handle_pppoe_servers<B: SystemBackend>(
                 o.add_u32(0x02, if_id);
                 o.add_u32(
                     0x0A,
-                    r.get("max-mtu").and_then(|s| s.parse().ok()).unwrap_or(1480),
+                    r.get("max-mtu")
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or(1480),
                 );
                 o.add_u32(
                     0x0B,
-                    r.get("max-mru").and_then(|s| s.parse().ok()).unwrap_or(1480),
+                    r.get("max-mru")
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or(1480),
                 );
                 o.add_u32(
                     0x11,
@@ -12838,7 +13117,9 @@ pub(crate) fn handle_pppoe_servers<B: SystemBackend>(
                 );
                 o.add_u32(
                     0x10,
-                    r.get("max-sessions").and_then(|s| s.parse().ok()).unwrap_or(0),
+                    r.get("max-sessions")
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or(0),
                 );
                 o.add_u32(
                     0x0C,
@@ -12863,7 +13144,9 @@ pub(crate) fn handle_pppoe_servers<B: SystemBackend>(
             }
             if cmd == STD_GET {
                 if let Some(target_id) = msg.get_u32(STD_ID)
-                    && let Some(found) = objs.into_iter().find(|o| o.get_u32(STD_ID) == Some(target_id))
+                    && let Some(found) = objs
+                        .into_iter()
+                        .find(|o| o.get_u32(STD_ID) == Some(target_id))
                 {
                     let mut rep = base_reply(msg);
                     rep.fields.extend(found.fields);
@@ -13104,9 +13387,8 @@ pub(crate) fn handle_system_packages<B: SystemBackend>(
             let pkgs = openros_engine::packages::list_system_packages(&paths);
             for id in &ids {
                 if let Some(p) = pkgs.iter().find(|p| pkg_obj_id(p) == *id) {
-                    match openros_engine::packages::schedule_package_action(
-                        &paths, &p.name, action,
-                    ) {
+                    match openros_engine::packages::schedule_package_action(&paths, &p.name, action)
+                    {
                         Ok(note) => {
                             g.record_log("system,info", format!("{}: {note}", session.username));
                         }
@@ -13407,18 +13689,21 @@ pub(crate) fn handle_speed_test(
                     let mut st = inner_bg.lock().expect("speed test mutex poisoned");
                     let recv = rtts.len() as u32;
                     let loss_pct = ((sent.saturating_sub(recv)) as f64 / sent as f64) * 100.0;
-                    st.loss_summary = format!("{loss_pct:.1}% ({}/{sent})", sent.saturating_sub(recv));
+                    st.loss_summary =
+                        format!("{loss_pct:.1}% ({}/{sent})", sent.saturating_sub(recv));
                     if !rtts.is_empty() {
                         let min = rtts.iter().copied().fold(f64::INFINITY, f64::min);
                         let max = rtts.iter().copied().fold(0.0_f64, f64::max);
                         let avg = rtts.iter().sum::<f64>() / rtts.len() as f64;
                         st.ping_summary = format!("{min:.2} ms / {avg:.2} ms / {max:.2} ms");
-                        let diffs: Vec<f64> = rtts.windows(2).map(|w| (w[1] - w[0]).abs()).collect();
+                        let diffs: Vec<f64> =
+                            rtts.windows(2).map(|w| (w[1] - w[0]).abs()).collect();
                         if !diffs.is_empty() {
                             let jmin = diffs.iter().copied().fold(f64::INFINITY, f64::min);
                             let jmax = diffs.iter().copied().fold(0.0_f64, f64::max);
                             let javg = diffs.iter().sum::<f64>() / diffs.len() as f64;
-                            st.jitter_summary = format!("{jmin:.2} ms / {javg:.2} ms / {jmax:.2} ms");
+                            st.jitter_summary =
+                                format!("{jmin:.2} ms / {javg:.2} ms / {jmax:.2} ms");
                         } else {
                             st.jitter_summary = "0.00 ms / 0.00 ms / 0.00 ms".into();
                         }
@@ -13505,13 +13790,9 @@ pub(crate) fn handle_speed_test(
                 st.done = true;
             });
 
-            session.speed_tests.insert(
-                task_id,
-                SpeedTestTask {
-                    stop_flag,
-                    inner,
-                },
-            );
+            session
+                .speed_tests
+                .insert(task_id, SpeedTestTask { stop_flag, inner });
             let mut rep = base_reply(msg);
             rep.add_u32(STD_ID, task_id);
             rep
@@ -13529,7 +13810,11 @@ pub(crate) fn handle_speed_test(
                 rep.add_bool(STD_FINISHED, true);
                 return rep;
             };
-            let snap = task.inner.lock().expect("speed test mutex poisoned").clone();
+            let snap = task
+                .inner
+                .lock()
+                .expect("speed test mutex poisoned")
+                .clone();
             if snap.done {
                 session.speed_tests.remove(&task_id);
             }
@@ -13714,7 +13999,10 @@ pub(crate) fn handle_traffic_monitor<B: SystemBackend>(
                 )
             };
             if let Some((i, r)) = rows.iter().enumerate().find(|(idx, r)| {
-                let id = r.get(".id").map(|s| stable_obj_id(s)).unwrap_or((*idx + 1) as u32);
+                let id = r
+                    .get(".id")
+                    .map(|s| stable_obj_id(s))
+                    .unwrap_or((*idx + 1) as u32);
                 ids.contains(&id)
             }) {
                 let mut rep = base_reply(msg);
@@ -14129,7 +14417,10 @@ pub(crate) fn handle_email<B: SystemBackend>(
             if to_list.is_empty() {
                 return error_reply(msg, ERR_FAILED, "Recipient (To) address is required");
             }
-            let cc_list: Vec<String> = msg.get_str_array(0x0B).map(|s| s.to_vec()).unwrap_or_default();
+            let cc_list: Vec<String> = msg
+                .get_str_array(0x0B)
+                .map(|s| s.to_vec())
+                .unwrap_or_default();
             let subject = msg.get_text(0x04).unwrap_or_default();
             let body = msg.get_text(0x05).unwrap_or_default();
 
@@ -14166,10 +14457,7 @@ pub(crate) fn handle_email<B: SystemBackend>(
             args.push("--upload-file".into());
             args.push("-".into());
 
-            let mut rfc5322 = format!(
-                "From: {from}\r\nTo: {}\r\n",
-                to_list.join(", ")
-            );
+            let mut rfc5322 = format!("From: {from}\r\nTo: {}\r\n", to_list.join(", "));
             if !cc_list.is_empty() {
                 rfc5322.push_str(&format!("Cc: {}\r\n", cc_list.join(", ")));
             }
@@ -14377,7 +14665,10 @@ pub(crate) fn handle_traffic_flow_settings<B: SystemBackend>(
                 fields.insert("inactive-flow-timeout".into(), v.to_string());
             }
             if let Some(v) = msg.get_bool(0x09) {
-                fields.insert("packet-sampling".into(), if v { "yes" } else { "no" }.into());
+                fields.insert(
+                    "packet-sampling".into(),
+                    if v { "yes" } else { "no" }.into(),
+                );
             }
             if let Some(v) = msg.get_u32(0x0A) {
                 fields.insert("sampling-interval".into(), v.to_string());
@@ -14478,11 +14769,15 @@ pub(crate) fn handle_traffic_flow_targets<B: SystemBackend>(
                 .backend()
                 .list_generic(TABLE);
             if let Some((i, r)) = rows.iter().enumerate().find(|(idx, r)| {
-                let id = r.get(".id").map(|s| stable_obj_id(s)).unwrap_or((*idx + 1) as u32);
+                let id = r
+                    .get(".id")
+                    .map(|s| stable_obj_id(s))
+                    .unwrap_or((*idx + 1) as u32);
                 ids.contains(&id)
             }) {
                 let mut rep = base_reply(msg);
-                rep.fields.extend(encode_traffic_flow_target_obj(i, r).fields);
+                rep.fields
+                    .extend(encode_traffic_flow_target_obj(i, r).fields);
                 rep
             } else {
                 error_reply(msg, ERR_NO_ITEM, "Traffic Flow target not found")
@@ -14744,7 +15039,10 @@ pub(crate) fn handle_upnp_settings<B: SystemBackend>(
                 );
             }
             if let Some(v) = msg.get_bool(0x03) {
-                fields.insert("show-dummy-rule".into(), if v { "yes" } else { "no" }.into());
+                fields.insert(
+                    "show-dummy-rule".into(),
+                    if v { "yes" } else { "no" }.into(),
+                );
             }
             if let Err(e) = g.set_generic_singleton(TABLE, fields) {
                 return error_reply(msg, ERR_FAILED, &e);
@@ -14823,7 +15121,9 @@ fn encode_graphing_iface_rule(
     o.add_u32(0x04, iface_id);
     encode_graphing_allow_addr(
         &mut o,
-        r.get("allow-address").map(String::as_str).unwrap_or("0.0.0.0/0"),
+        r.get("allow-address")
+            .map(String::as_str)
+            .unwrap_or("0.0.0.0/0"),
     );
     o.add_bool(
         0x03,
@@ -14990,7 +15290,9 @@ fn encode_graphing_queue_rule(
     o.add_u32(0x04, q_id);
     encode_graphing_allow_addr(
         &mut o,
-        r.get("allow-address").map(String::as_str).unwrap_or("0.0.0.0/0"),
+        r.get("allow-address")
+            .map(String::as_str)
+            .unwrap_or("0.0.0.0/0"),
     );
     o.add_bool(
         0x03,
@@ -15156,7 +15458,9 @@ fn encode_graphing_resource_rule(
     o.add_u32(STD_ID, id);
     encode_graphing_allow_addr(
         &mut o,
-        r.get("allow-address").map(String::as_str).unwrap_or("0.0.0.0/0"),
+        r.get("allow-address")
+            .map(String::as_str)
+            .unwrap_or("0.0.0.0/0"),
     );
     o.add_bool(
         0x03,
@@ -15205,7 +15509,8 @@ pub(crate) fn handle_graphing_resource_rules<B: SystemBackend>(
                 ids.contains(&id)
             }) {
                 let mut rep = base_reply(msg);
-                rep.fields.extend(encode_graphing_resource_rule(i, r).fields);
+                rep.fields
+                    .extend(encode_graphing_resource_rule(i, r).fields);
                 rep
             } else {
                 error_reply(msg, ERR_NO_ITEM, "Resource graphing rule not found")
@@ -15663,7 +15968,10 @@ pub(crate) fn handle_romon_settings_and_ping<B: SystemBackend>(
                     .list_generic("tool/romon")
                     .into_iter()
                     .next()
-                    .and_then(|r| r.get("id").and_then(|s| openros_daemons::romon::parse_mac(s)))
+                    .and_then(|r| {
+                        r.get("id")
+                            .and_then(|s| openros_daemons::romon::parse_mac(s))
+                    })
                     .filter(|m| *m != [0u8; 6])
                     .unwrap_or_else(openros_daemons::romon::detect_default_romon_id)
             };
@@ -15677,12 +15985,10 @@ pub(crate) fn handle_romon_settings_and_ping<B: SystemBackend>(
             } else if let Some(peer) = peer_opt
                 && let Some(dst_eth) = openros_daemons::romon::parse_mac(&peer.next_hop_mac)
                 && !peer.ifname.is_empty()
-                && let Some(src_eth) = std::fs::read_to_string(format!(
-                    "/sys/class/net/{}/address",
-                    peer.ifname
-                ))
-                .ok()
-                .and_then(|s| openros_daemons::romon::parse_mac(&s))
+                && let Some(src_eth) =
+                    std::fs::read_to_string(format!("/sys/class/net/{}/address", peer.ifname))
+                        .ok()
+                        .and_then(|s| openros_daemons::romon::parse_mac(&s))
             {
                 let sent_us = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
@@ -15937,7 +16243,9 @@ pub(crate) fn handle_romon_ports<B: SystemBackend>(
             if cmd == STD_GET {
                 let ids = msg.get_target_ids();
                 if let Some(r) = rows.iter().find(|r| {
-                    ids.contains(&stable_obj_id(r.get(".id").map(String::as_str).unwrap_or("")))
+                    ids.contains(&stable_obj_id(
+                        r.get(".id").map(String::as_str).unwrap_or(""),
+                    ))
                 }) {
                     let mut rep = base_reply(msg);
                     rep.fields.extend(encode_row(r, &ifaces, &lists).fields);

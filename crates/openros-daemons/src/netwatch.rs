@@ -68,7 +68,11 @@ pub async fn run_netwatch_probe(
                         ProbeResult {
                             up: ok,
                             rtt_ms: start.elapsed().as_millis() as u32,
-                            detail: if ok { "http-ok".into() } else { "http-error".into() },
+                            detail: if ok {
+                                "http-ok".into()
+                            } else {
+                                "http-error".into()
+                            },
                         }
                     } else {
                         ProbeResult {
@@ -105,7 +109,11 @@ pub async fn run_netwatch_probe(
             ProbeResult {
                 up: ok,
                 rtt_ms: start.elapsed().as_millis() as u32,
-                detail: if ok { "dns-ok".into() } else { "dns-timeout".into() },
+                detail: if ok {
+                    "dns-ok".into()
+                } else {
+                    "dns-timeout".into()
+                },
             }
         }
         _ => {
@@ -130,7 +138,11 @@ pub async fn run_netwatch_probe(
             ProbeResult {
                 up: ok,
                 rtt_ms: start.elapsed().as_millis() as u32,
-                detail: if ok { "icmp-ok".into() } else { "icmp-timeout".into() },
+                detail: if ok {
+                    "icmp-ok".into()
+                } else {
+                    "icmp-timeout".into()
+                },
             }
         }
     }

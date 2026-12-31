@@ -19,10 +19,10 @@ pub enum VrrpState {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VrrpPacket {
-    pub version: u8,     // 2 or 3
-    pub vrid: u8,        // 1..=255
-    pub priority: u8,    // 1..=255 (0 = release master)
-    pub adver_int: u16,  // seconds (v2) or centiseconds (v3)
+    pub version: u8,    // 2 or 3
+    pub vrid: u8,       // 1..=255
+    pub priority: u8,   // 1..=255 (0 = release master)
+    pub adver_int: u16, // seconds (v2) or centiseconds (v3)
     pub vips: Vec<Ipv4Addr>,
 }
 
@@ -96,7 +96,12 @@ pub fn decode_vrrp(buf: &[u8]) -> Option<VrrpPacket> {
     let mut vips = Vec::with_capacity(count);
     for i in 0..count {
         let off = 8 + i * 4;
-        vips.push(Ipv4Addr::new(buf[off], buf[off + 1], buf[off + 2], buf[off + 3]));
+        vips.push(Ipv4Addr::new(
+            buf[off],
+            buf[off + 1],
+            buf[off + 2],
+            buf[off + 3],
+        ));
     }
     Some(VrrpPacket {
         version,
@@ -119,7 +124,13 @@ pub struct VrrpInstance {
 }
 
 impl VrrpInstance {
-    pub fn new(name: impl Into<String>, vrid: u8, priority: u8, preemption: bool, local_ip: Ipv4Addr) -> Self {
+    pub fn new(
+        name: impl Into<String>,
+        vrid: u8,
+        priority: u8,
+        preemption: bool,
+        local_ip: Ipv4Addr,
+    ) -> Self {
         Self {
             name: name.into(),
             vrid,
@@ -160,7 +171,8 @@ impl VrrpInstance {
         match self.state {
             VrrpState::Master => {
                 if peer_priority > self.priority
-                    || (peer_priority == self.priority && u32::from(peer_ip) > u32::from(self.local_ip))
+                    || (peer_priority == self.priority
+                        && u32::from(peer_ip) > u32::from(self.local_ip))
                 {
                     self.state = VrrpState::Backup;
                 }

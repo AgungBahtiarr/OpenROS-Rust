@@ -35,8 +35,7 @@ use crate::m2::{
     STD_DISABLED, STD_DYNAMIC, STD_FINISHED, STD_FLAGS, STD_FRESH, STD_GET, STD_ID, STD_ITEM_GET,
     STD_ITEM_SET, STD_LIST, STD_MOVE, STD_NAME, STD_OBJECTS, STD_POLL, STD_REMOVE, STD_SET,
     STD_SETUP, STD_START, STD_SUBSCRIBE, STD_UNSUBSCRIBE, SYS_BANNER, SYS_CMD, SYS_ERRNO,
-    SYS_ERRSTR, SYS_FROM,
-    SYS_REQID, SYS_STATUS, SYS_TO, SYS_TYPE,
+    SYS_ERRSTR, SYS_FROM, SYS_REQID, SYS_STATUS, SYS_TO, SYS_TYPE,
 };
 use crate::transport::{decrypt_frame, encrypt_wire};
 
@@ -67,7 +66,11 @@ impl WinboxCredentials {
     }
 
     pub fn lookup(&self, username: &str) -> Option<([u8; 16], [u8; 33])> {
-        let canonical = if username == "root" { "admin" } else { username };
+        let canonical = if username == "root" {
+            "admin"
+        } else {
+            username
+        };
         self.accounts.get(canonical).copied()
     }
 
@@ -578,10 +581,7 @@ async fn handle_client<B: SystemBackend>(
                 if has_active_term {
                     replies.extend(drain_terminal_streams(&mut session, &engine));
                 }
-                for reply in replies
-                    .into_iter()
-                    .flat_map(split_oversized_list_reply)
-                {
+                for reply in replies.into_iter().flat_map(split_oversized_list_reply) {
                     let wire_plain = reply.encode();
                     let mut iv = [0u8; 16];
                     fill_random(&mut iv);
@@ -749,14 +749,14 @@ fn split_oversized_list_reply(reply: M2Message) -> Vec<M2Message> {
 pub(crate) fn list_reply_chunked(msg: &M2Message, mut objs: Vec<M2Message>) -> Vec<M2Message> {
     let wanted_ids = msg.get_target_ids();
     if !wanted_ids.is_empty() && !wanted_ids.iter().all(|&id| id == 0 || id == u32::MAX) {
-        objs.retain(|o| {
-            o.get_u32(STD_ID)
-                .is_some_and(|id| wanted_ids.contains(&id))
-        });
+        objs.retain(|o| o.get_u32(STD_ID).is_some_and(|id| wanted_ids.contains(&id)));
     }
     let total_count = objs.len() as u32;
     let start = msg.get_u32(0x00FE_0003).unwrap_or(0) as usize;
-    let explicit_limit = msg.get_u32(0x00FE_0018).filter(|&n| n > 0).map(|n| n as usize);
+    let explicit_limit = msg
+        .get_u32(0x00FE_0018)
+        .filter(|&n| n > 0)
+        .map(|n| n as usize);
     let remaining: Vec<M2Message> = objs.into_iter().skip(start).collect();
     let (mut limited, was_truncated) = match explicit_limit {
         Some(lim) if remaining.len() > lim => (remaining.into_iter().take(lim).collect(), true),
@@ -825,23 +825,21 @@ pub(crate) fn list_reply_chunked(msg: &M2Message, mut objs: Vec<M2Message>) -> V
 pub(crate) fn list_reply(msg: &M2Message, mut objs: Vec<M2Message>) -> M2Message {
     let wanted_ids = msg.get_target_ids();
     if !wanted_ids.is_empty() && !wanted_ids.iter().all(|&id| id == 0 || id == u32::MAX) {
-        objs.retain(|o| {
-            o.get_u32(STD_ID)
-                .is_some_and(|id| wanted_ids.contains(&id))
-        });
+        objs.retain(|o| o.get_u32(STD_ID).is_some_and(|id| wanted_ids.contains(&id)));
     }
     let total_count = objs.len() as u32;
     let start = msg.get_u32(0x00FE_0003).unwrap_or(0) as usize;
-    let explicit_limit = msg.get_u32(0x00FE_0018).filter(|&n| n > 0).map(|n| n as usize);
+    let explicit_limit = msg
+        .get_u32(0x00FE_0018)
+        .filter(|&n| n > 0)
+        .map(|n| n as usize);
     let remaining: Vec<M2Message> = objs.into_iter().skip(start).collect();
     let (mut selected, was_truncated) = match explicit_limit {
         Some(lim) if remaining.len() > lim => (remaining.into_iter().take(lim).collect(), true),
         _ => (remaining, false),
     };
     // Never leave a dangling STD_NEXT on the final object of a truncated ordered list
-    if was_truncated
-        && let Some(last) = selected.last_mut()
-    {
+    if was_truncated && let Some(last) = selected.last_mut() {
         for (k, v) in &mut last.fields {
             if *k == (crate::m2::STD_NEXT & 0x00FF_FFFF) {
                 *v = crate::m2::M2Value::U32(u32::MAX);
@@ -1338,7 +1336,9 @@ fn dispatch_message<B: SystemBackend>(
     }
     if cmd == STD_UNSUBSCRIBE && !matches!(to, [2, 2] | [76] | [17]) {
         if let Some(target) = msg.get_u32_array(SYS_FROM) {
-            session.subscriptions.remove(&(to.to_vec(), target.to_vec()));
+            session
+                .subscriptions
+                .remove(&(to.to_vec(), target.to_vec()));
         }
         return vec![base_reply(msg)];
     }
@@ -1406,7 +1406,9 @@ fn dispatch_message<B: SystemBackend>(
         ([25, 1], _) => vec![windows::handle_graphing_queue_graphs(msg, cmd, engine)],
         ([25, 2], _) => vec![windows::handle_graphing_queue_rules(msg, cmd, engine)],
         ([25, 3], _) => vec![windows::handle_graphing_interface_rules(msg, cmd, engine)],
-        ([25, 4], _) => vec![windows::handle_graphing_interface_graphs(session, msg, cmd, engine)],
+        ([25, 4], _) => vec![windows::handle_graphing_interface_graphs(
+            session, msg, cmd, engine,
+        )],
         ([25, 5], _) => vec![windows::handle_graphing_resource_rules(msg, cmd, engine)],
         ([25, 6], _) => vec![windows::handle_graphing_resource_graphs(msg, cmd, engine)],
         ([25, 10], _) => vec![windows::handle_graphing_settings(msg, cmd, engine)],
@@ -1421,7 +1423,9 @@ fn dispatch_message<B: SystemBackend>(
         ([54, 1], _) => vec![extra_packages::handle_ups(session, msg, cmd, engine)],
         ([54, 2], _) => vec![extra_packages::handle_ups_ports(msg, cmd)],
         // Container ([146], [146, 1], [146, 3], [146, 4], [146, 5], [146, 6], [146, 9])
-        ([146], _) => vec![extra_packages::handle_container_actions(session, msg, cmd, engine)],
+        ([146], _) => vec![extra_packages::handle_container_actions(
+            session, msg, cmd, engine,
+        )],
         ([146, 1], _) => vec![extra_packages::handle_containers(session, msg, cmd, engine)],
         ([146, 3], _) => vec![extra_packages::handle_container_envs(msg, cmd, engine)],
         ([146, 4], _) => vec![extra_packages::handle_container_mounts(msg, cmd, engine)],
@@ -1435,15 +1439,21 @@ fn dispatch_message<B: SystemBackend>(
         ([100, 4], _) => vec![extra_packages::handle_userman_users(msg, cmd, engine)],
         ([100, 5], _) => vec![extra_packages::handle_userman_groups(msg, cmd, engine)],
         ([100, 7], _) => vec![extra_packages::handle_userman_profiles(msg, cmd, engine)],
-        ([100, 8], _) => vec![extra_packages::handle_userman_user_profiles(msg, cmd, engine)],
+        ([100, 8], _) => vec![extra_packages::handle_userman_user_profiles(
+            msg, cmd, engine,
+        )],
         ([100, 9], _) => vec![extra_packages::handle_userman_limitations(msg, cmd, engine)],
-        ([100, 10], _) => vec![extra_packages::handle_userman_profile_limits(msg, cmd, engine)],
+        ([100, 10], _) => vec![extra_packages::handle_userman_profile_limits(
+            msg, cmd, engine,
+        )],
         ([100, 12], _) => vec![extra_packages::handle_userman_sessions(msg, cmd, engine)],
         ([100, 13], _) => vec![extra_packages::handle_userman_database(msg, cmd, engine)],
         // IoT / MQTT ([143, 1], [143, 2], [143, 3])
         ([143, 1], _) => vec![extra_packages::handle_iot_mqtt_actions(msg, cmd, engine)],
         ([143, 2], _) => vec![extra_packages::handle_iot_mqtt_brokers(msg, cmd, engine)],
-        ([143, 3], _) => vec![extra_packages::handle_iot_mqtt_subscriptions(msg, cmd, engine)],
+        ([143, 3], _) => vec![extra_packages::handle_iot_mqtt_subscriptions(
+            msg, cmd, engine,
+        )],
         // IPv6 -> ND / radvd ([31, 1], [31, 2], [31, 4])
         ([31, 1], _) => vec![extra_packages::handle_ipv6_nd_interfaces(msg, cmd, engine)],
         ([31, 2], _) => vec![extra_packages::handle_ipv6_nd_prefixes(msg, cmd, engine)],
@@ -1597,30 +1607,50 @@ fn dispatch_message<B: SystemBackend>(
         ([44, 144], _) => vec![routing_mpls::handle_mpls_ldp_instances(msg, cmd, engine)],
         ([44, 145], _) => vec![routing_mpls::handle_mpls_ldp_interfaces(msg, cmd, engine)],
         ([44, 146], _) => vec![routing_mpls::handle_mpls_ldp_neighbors(msg, cmd, engine)],
-        ([44, 149], _) => vec![routing_mpls::handle_mpls_ldp_filters(msg, cmd, engine, false)],
-        ([44, 150], _) => vec![routing_mpls::handle_mpls_ldp_filters(msg, cmd, engine, true)],
+        ([44, 149], _) => vec![routing_mpls::handle_mpls_ldp_filters(
+            msg, cmd, engine, false,
+        )],
+        ([44, 150], _) => vec![routing_mpls::handle_mpls_ldp_filters(
+            msg, cmd, engine, true,
+        )],
         ([44, 151], _) => vec![routing_mpls::handle_mpls_interfaces(msg, cmd, engine)],
         ([44, 152], _) => vec![routing_mpls::handle_mpls_mappings(msg, cmd, engine, true)],
         ([44, 153], _) => vec![routing_mpls::handle_mpls_mappings(msg, cmd, engine, false)],
         ([44, 162], _) => vec![routing_mpls::handle_mpls_forwarding_table(msg, cmd, engine)],
         ([20, 127], _) => vec![routing_mpls::handle_mpls_mangle(msg, cmd, engine)],
         ([85, 1..=16], _) => vec![ipsec::handle_ipsec(session, msg, cmd, to, engine)],
-        ([20, 32] | [20, 59], _) => vec![windows::handle_firewall_connections(session, msg, cmd, engine)],
+        ([20, 32] | [20, 59], _) => vec![windows::handle_firewall_connections(
+            session, msg, cmd, engine,
+        )],
         ([45, 5], _) => vec![windows::handle_torch(session, msg, cmd, engine)],
         // Tier 6: Neighbors ([10,1]), Bridge VLANs ([16,13]), Bridge Hosts ([16,3]), IPv6 Neighbors ([20,38]), IPv6 Firewall ([20,42]/[20,111]/[20,44]/[20,89]/[20,48])
         ([10, 1], _) => vec![windows::handle_neighbors(session, msg, cmd, engine)],
         ([16, 13], _) => vec![windows::handle_bridge_vlans(session, msg, cmd, engine)],
         ([16, 3], _) => vec![windows::handle_bridge_hosts(session, msg, cmd, engine)],
         ([20, 38], _) => vec![windows::handle_ipv6_neighbors(session, msg, cmd, engine)],
-        ([20, 42], _) => vec![windows::handle_ipv6_firewall_table(session, msg, cmd, engine, "filter")],
-        ([20, 111], _) => vec![windows::handle_ipv6_firewall_table(session, msg, cmd, engine, "nat")],
-        ([20, 44], _) => vec![windows::handle_ipv6_firewall_table(session, msg, cmd, engine, "mangle")],
-        ([20, 89], _) => vec![windows::handle_ipv6_firewall_table(session, msg, cmd, engine, "raw")],
-        ([20, 48], _) => vec![windows::handle_ipv6_address_lists(session, msg, cmd, engine)],
+        ([20, 42], _) => vec![windows::handle_ipv6_firewall_table(
+            session, msg, cmd, engine, "filter",
+        )],
+        ([20, 111], _) => vec![windows::handle_ipv6_firewall_table(
+            session, msg, cmd, engine, "nat",
+        )],
+        ([20, 44], _) => vec![windows::handle_ipv6_firewall_table(
+            session, msg, cmd, engine, "mangle",
+        )],
+        ([20, 89], _) => vec![windows::handle_ipv6_firewall_table(
+            session, msg, cmd, engine, "raw",
+        )],
+        ([20, 48], _) => vec![windows::handle_ipv6_address_lists(
+            session, msg, cmd, engine,
+        )],
         // Firewall Chain Name dropdowns ([20,2] filter, [20,4] nat, [20,6] mangle, [20,86] raw, and IPv6 chains)
-        ([20, 2], STD_LIST) => vec![windows::handle_firewall_chains(msg, engine, "filter", false)],
+        ([20, 2], STD_LIST) => vec![windows::handle_firewall_chains(
+            msg, engine, "filter", false,
+        )],
         ([20, 4], STD_LIST) => vec![windows::handle_firewall_chains(msg, engine, "nat", false)],
-        ([20, 6], STD_LIST) => vec![windows::handle_firewall_chains(msg, engine, "mangle", false)],
+        ([20, 6], STD_LIST) => vec![windows::handle_firewall_chains(
+            msg, engine, "mangle", false,
+        )],
         ([20, 86], STD_LIST) => vec![windows::handle_firewall_chains(msg, engine, "raw", false)],
         ([20, 41], STD_LIST) => vec![windows::handle_firewall_chains(msg, engine, "filter", true)],
         ([20, 112], STD_LIST) => vec![windows::handle_firewall_chains(msg, engine, "nat", true)],
@@ -1629,13 +1659,21 @@ fn dispatch_message<B: SystemBackend>(
         // IPv4 Addresses ([20, 1])
         ([20, 1], _) => vec![handle_ip_addresses(session, msg, cmd, engine)],
         // Firewall Filter ([20, 3]), NAT ([20, 5]), Mangle ([20, 7]), Raw ([20, 87]), Address-List ([20, 35]/[20, 34]), Layer7 ([20, 45])
-        ([20, 3], _) => vec![windows::handle_firewall(session, msg, cmd, engine, "filter")],
+        ([20, 3], _) => vec![windows::handle_firewall(
+            session, msg, cmd, engine, "filter",
+        )],
         ([20, 45], _) => vec![windows::handle_firewall_layer7(session, msg, cmd, engine)],
         ([20, 5], _) => vec![windows::handle_firewall(session, msg, cmd, engine, "nat")],
-        ([20, 7], _) => vec![windows::handle_firewall(session, msg, cmd, engine, "mangle")],
+        ([20, 7], _) => vec![windows::handle_firewall(
+            session, msg, cmd, engine, "mangle",
+        )],
         ([20, 87], _) => vec![windows::handle_firewall(session, msg, cmd, engine, "raw")],
-        ([20, 35], _) => vec![windows::handle_address_lists(session, msg, cmd, engine, false)],
-        ([20, 34], _) => vec![windows::handle_address_lists(session, msg, cmd, engine, true)],
+        ([20, 35], _) => vec![windows::handle_address_lists(
+            session, msg, cmd, engine, false,
+        )],
+        ([20, 34], _) => vec![windows::handle_address_lists(
+            session, msg, cmd, engine, true,
+        )],
         // ARP List ([20, 8])
         ([20, 8], _) => vec![handle_arp(session, msg, cmd, engine)],
         // Interface Lists ([20, 90])
@@ -1654,7 +1692,9 @@ fn dispatch_message<B: SystemBackend>(
         ([23, 5], _) => vec![windows::handle_dhcp_config(session, msg, cmd, engine)],
         ([23, 6], _) => vec![windows::handle_dhcp_options(session, msg, cmd, engine)],
         ([23, 9], _) => vec![windows::handle_dhcp_option_sets(session, msg, cmd, engine)],
-        ([23, 13], _) => vec![windows::handle_dhcp_option_matcher(session, msg, cmd, engine)],
+        ([23, 13], _) => vec![windows::handle_dhcp_option_matcher(
+            session, msg, cmd, engine,
+        )],
         // IPv4 Routes ([44, 21])
         ([44, 21], _) => vec![handle_ip_routes(session, msg, cmd, engine)],
         // IP Services ([68, 1])
@@ -1699,7 +1739,12 @@ fn dispatch_message<B: SystemBackend>(
         ([88, 157], _) => vec![capsman::handle_channels(msg, cmd, engine)],
         ([88, 158], _) => vec![capsman::handle_remote_cap(msg, cmd, engine)],
         ([88, 159], _) => vec![capsman::handle_radio(msg, cmd, engine)],
-        ([88, 160], _) => vec![capsman::handle_datapaths(msg, cmd, engine, capsman::CM_DATAPATH)],
+        ([88, 160], _) => vec![capsman::handle_datapaths(
+            msg,
+            cmd,
+            engine,
+            capsman::CM_DATAPATH,
+        )],
         ([88, 161], _) => vec![capsman::handle_access_list(msg, cmd, engine)],
         ([88, 162], _) => vec![capsman::handle_aaa(msg, cmd, engine)],
         ([88, 163], _) => vec![capsman::handle_lb_group(msg, cmd, engine)],
@@ -1708,7 +1753,12 @@ fn dispatch_message<B: SystemBackend>(
         ([138, 16], _) => vec![capsman::handle_wifi_capsman_manager(msg, cmd, engine)],
         ([138, 17], _) => vec![capsman::handle_remote_cap(msg, cmd, engine)],
         ([138, 18], _) => vec![capsman::handle_provisioning(msg, cmd, engine)],
-        ([138, 19], _) => vec![capsman::handle_datapaths(msg, cmd, engine, capsman::WIFI_DATAPATH)],
+        ([138, 19], _) => vec![capsman::handle_datapaths(
+            msg,
+            cmd,
+            engine,
+            capsman::WIFI_DATAPATH,
+        )],
         // Users ([13, 1]), Groups ([13, 2]), Policies ([13, 3])
         ([13, 1], _) => vec![handle_users(session, msg, cmd, engine)],
         ([13, 2], STD_LIST) => vec![handle_user_groups(msg, engine)],
@@ -1821,7 +1871,11 @@ fn encode_arp_obj(
         o.add_u32(0x03, (pos + 1) as u32);
     }
     // VRF ID (ua / 0x0A): 1 = built-in 'main' VRF, or matching custom VRF ID
-    let vrf_name = if a.vrf.is_empty() { "main" } else { a.vrf.as_str() };
+    let vrf_name = if a.vrf.is_empty() {
+        "main"
+    } else {
+        a.vrf.as_str()
+    };
     let vrf_id = if vrf_name == "main" {
         1
     } else {
@@ -2183,7 +2237,10 @@ fn handle_users<B: SystemBackend>(
             fields.insert("name".into(), name.clone());
             fields.insert("group".into(), group_name);
             fields.insert("password".into(), pw);
-            fields.insert("disabled".into(), if disabled { "yes" } else { "no" }.into());
+            fields.insert(
+                "disabled".into(),
+                if disabled { "yes" } else { "no" }.into(),
+            );
             fields.insert("comment".into(), comment);
             match guard.add_generic_entry("user", fields) {
                 Ok(raw_id) => {
@@ -2264,8 +2321,13 @@ fn handle_users<B: SystemBackend>(
                     })
                     .map(|(_, r)| r.clone())
                 {
-                    let target = row.get(".id").or_else(|| row.get("name")).cloned().unwrap_or_default();
-                    if let Err(e) = guard.execute(&format!("/user remove {target}"), &session.username)
+                    let target = row
+                        .get(".id")
+                        .or_else(|| row.get("name"))
+                        .cloned()
+                        .unwrap_or_default();
+                    if let Err(e) =
+                        guard.execute(&format!("/user remove {target}"), &session.username)
                     {
                         return error_reply(msg, ERR_FAILED, &e);
                     }
@@ -2483,7 +2545,11 @@ fn append_vpn_ppp_iface_fields(o: &mut M2Message, iface: &openros_sys::Interface
     o.add_u32(0x0B_0007, iface.mtu); // actual-mru
     o.add_string(
         0x0B_0004,
-        if iface.running { "connected" } else { "disconnected" },
+        if iface.running {
+            "connected"
+        } else {
+            "disconnected"
+        },
     );
     // Look up session metadata from /run/openros-ppp-sessions/<name>.env
     let mut user = iface
@@ -2495,7 +2561,8 @@ fn append_vpn_ppp_iface_fields(o: &mut M2Message, iface: &openros_sys::Interface
     let mut local_ip = None;
     let mut remote_ip = None;
     let mut uptime = 0u32;
-    if let Ok(raw) = std::fs::read_to_string(format!("/run/openros-ppp-sessions/{}.env", iface.name))
+    if let Ok(raw) =
+        std::fs::read_to_string(format!("/run/openros-ppp-sessions/{}.env", iface.name))
     {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -2554,13 +2621,34 @@ fn append_iface_traffic_stats(
     let rx_errs = raw[6].saturating_sub(base[6]).min(u32::MAX as u64) as u32;
     let tx_errs = raw[7].saturating_sub(base[7]).min(u32::MAX as u64) as u32;
 
-    let (rx_bps, tx_bps, rx_pps, tx_pps) = if let Some(&prev) = session.iface_prev_stats.get(iface_name) {
-        let dt = now.duration_since(prev.ts).as_secs_f64();
-        if dt >= 0.5 {
-            let new_rx_bps = ((raw[0].saturating_sub(prev.rx_bytes) as f64) * 8.0 / dt) as u64;
-            let new_tx_bps = ((raw[1].saturating_sub(prev.tx_bytes) as f64) * 8.0 / dt) as u64;
-            let new_rx_pps = ((raw[2].saturating_sub(prev.rx_pkts) as f64) / dt) as u32;
-            let new_tx_pps = ((raw[3].saturating_sub(prev.tx_pkts) as f64) / dt) as u32;
+    let (rx_bps, tx_bps, rx_pps, tx_pps) =
+        if let Some(&prev) = session.iface_prev_stats.get(iface_name) {
+            let dt = now.duration_since(prev.ts).as_secs_f64();
+            if dt >= 0.5 {
+                let new_rx_bps = ((raw[0].saturating_sub(prev.rx_bytes) as f64) * 8.0 / dt) as u64;
+                let new_tx_bps = ((raw[1].saturating_sub(prev.tx_bytes) as f64) * 8.0 / dt) as u64;
+                let new_rx_pps = ((raw[2].saturating_sub(prev.rx_pkts) as f64) / dt) as u32;
+                let new_tx_pps = ((raw[3].saturating_sub(prev.tx_pkts) as f64) / dt) as u32;
+                session.iface_prev_stats.insert(
+                    iface_name.to_string(),
+                    IfaceRateSample {
+                        rx_bytes: raw[0],
+                        tx_bytes: raw[1],
+                        rx_pkts: raw[2],
+                        tx_pkts: raw[3],
+                        ts: now,
+                        rx_bps: new_rx_bps,
+                        tx_bps: new_tx_bps,
+                        rx_pps: new_rx_pps,
+                        tx_pps: new_tx_pps,
+                    },
+                );
+                (new_rx_bps, new_tx_bps, new_rx_pps, new_tx_pps)
+            } else {
+                // Keep steady cached rate when multiple windows/dialogs poll within <0.5s
+                (prev.rx_bps, prev.tx_bps, prev.rx_pps, prev.tx_pps)
+            }
+        } else {
             session.iface_prev_stats.insert(
                 iface_name.to_string(),
                 IfaceRateSample {
@@ -2569,34 +2657,14 @@ fn append_iface_traffic_stats(
                     rx_pkts: raw[2],
                     tx_pkts: raw[3],
                     ts: now,
-                    rx_bps: new_rx_bps,
-                    tx_bps: new_tx_bps,
-                    rx_pps: new_rx_pps,
-                    tx_pps: new_tx_pps,
+                    rx_bps: 0,
+                    tx_bps: 0,
+                    rx_pps: 0,
+                    tx_pps: 0,
                 },
             );
-            (new_rx_bps, new_tx_bps, new_rx_pps, new_tx_pps)
-        } else {
-            // Keep steady cached rate when multiple windows/dialogs poll within <0.5s
-            (prev.rx_bps, prev.tx_bps, prev.rx_pps, prev.tx_pps)
-        }
-    } else {
-        session.iface_prev_stats.insert(
-            iface_name.to_string(),
-            IfaceRateSample {
-                rx_bytes: raw[0],
-                tx_bytes: raw[1],
-                rx_pkts: raw[2],
-                tx_pkts: raw[3],
-                ts: now,
-                rx_bps: 0,
-                tx_bps: 0,
-                rx_pps: 0,
-                tx_pps: 0,
-            },
-        );
-        (0, 0, 0, 0)
-    };
+            (0, 0, 0, 0)
+        };
 
     // Answer Time (age) travels as monotonic system uptime in seconds so live graphs plot across X-axis
     o.add_u32(0x100CA, uptime_secs);
@@ -2826,7 +2894,10 @@ fn encode_macsec_interface<B: SystemBackend>(
             o.add_raw(0x03E9, mac_bytes);
         }
     }
-    o.add_bool(0x06, r.get("hardware-offload").map(String::as_str) == Some("yes"));
+    o.add_bool(
+        0x06,
+        r.get("hardware-offload").map(String::as_str) == Some("yes"),
+    );
     if let Some(cak) = r.get("cak").filter(|s| !s.is_empty()) {
         o.add_raw(0x03, hex_decode_bytes(cak));
     }
@@ -2873,7 +2944,10 @@ fn extract_macsec_fields<B: SystemBackend>(
         out.insert("interface".into(), p.name.clone());
     }
     if let Some(v) = msg.get_bool(0x06) {
-        out.insert("hardware-offload".into(), if v { "yes" } else { "no" }.into());
+        out.insert(
+            "hardware-offload".into(),
+            if v { "yes" } else { "no" }.into(),
+        );
     }
     if let Some(cak) = msg.get_raw(0x03) {
         out.insert("cak".into(), hex_encode_bytes(cak));
@@ -2922,19 +2996,27 @@ fn append_tunnel_and_macvlan_fields(
         .iter()
         .find(|r| r.get("name").map(String::as_str) == Some(iface.name.as_str()))
     {
-        if let Some(la) = g.get("local-address").and_then(|s| Ipv4Addr::from_str(s).ok())
+        if let Some(la) = g
+            .get("local-address")
+            .and_then(|s| Ipv4Addr::from_str(s).ok())
             && !la.is_unspecified()
         {
             o.add_u32(0x07D1, ipv4_to_le_u32(la));
         }
-        if let Some(ra) = g.get("remote-address").and_then(|s| Ipv4Addr::from_str(s).ok()) {
+        if let Some(ra) = g
+            .get("remote-address")
+            .and_then(|s| Ipv4Addr::from_str(s).ok())
+        {
             o.add_msg(0x07E5, make_v4_addr_msg(ra, None));
         }
         if let Some(sec) = g.get("ipsec-secret").filter(|s| !s.is_empty()) {
             o.add_bool(0x07DA, true);
             o.add_string(0x07DB, sec);
         }
-        o.add_bool(0x07D6, g.get("clamp-tcp-mss").map(String::as_str) != Some("no"));
+        o.add_bool(
+            0x07D6,
+            g.get("clamp-tcp-mss").map(String::as_str) != Some("no"),
+        );
         o.add_bool(0x07DF, true);
         if let Some(c) = g.get("comment").filter(|s| !s.is_empty()) {
             o.add_string(STD_COMMENT, c);
@@ -2944,19 +3026,27 @@ fn append_tunnel_and_macvlan_fields(
         .iter()
         .find(|r| r.get("name").map(String::as_str) == Some(iface.name.as_str()))
     {
-        if let Some(la) = ip_row.get("local-address").and_then(|s| Ipv4Addr::from_str(s).ok())
+        if let Some(la) = ip_row
+            .get("local-address")
+            .and_then(|s| Ipv4Addr::from_str(s).ok())
             && !la.is_unspecified()
         {
             o.add_u32(0x03E9, ipv4_to_le_u32(la));
         }
-        if let Some(ra) = ip_row.get("remote-address").and_then(|s| Ipv4Addr::from_str(s).ok()) {
+        if let Some(ra) = ip_row
+            .get("remote-address")
+            .and_then(|s| Ipv4Addr::from_str(s).ok())
+        {
             o.add_msg(0x07E3, make_v4_addr_msg(ra, None));
         }
         if let Some(sec) = ip_row.get("ipsec-secret").filter(|s| !s.is_empty()) {
             o.add_bool(0x07DA, true);
             o.add_string(0x07DB, sec);
         }
-        o.add_bool(0x07D6, ip_row.get("clamp-tcp-mss").map(String::as_str) != Some("no"));
+        o.add_bool(
+            0x07D6,
+            ip_row.get("clamp-tcp-mss").map(String::as_str) != Some("no"),
+        );
         o.add_bool(0x07DF, true);
         if let Some(c) = ip_row.get("comment").filter(|s| !s.is_empty()) {
             o.add_string(STD_COMMENT, c);
@@ -2966,12 +3056,17 @@ fn append_tunnel_and_macvlan_fields(
         .iter()
         .find(|r| r.get("name").map(String::as_str) == Some(iface.name.as_str()))
     {
-        if let Some(la) = eo.get("local-address").and_then(|s| Ipv4Addr::from_str(s).ok())
+        if let Some(la) = eo
+            .get("local-address")
+            .and_then(|s| Ipv4Addr::from_str(s).ok())
             && !la.is_unspecified()
         {
             o.add_u32(0x07D1, ipv4_to_le_u32(la));
         }
-        if let Some(ra) = eo.get("remote-address").and_then(|s| Ipv4Addr::from_str(s).ok()) {
+        if let Some(ra) = eo
+            .get("remote-address")
+            .and_then(|s| Ipv4Addr::from_str(s).ok())
+        {
             o.add_msg(0x07E1, make_v4_addr_msg(ra, None));
         }
         if let Some(tid) = eo.get("tunnel-id").and_then(|s| s.parse::<u32>().ok()) {
@@ -3180,7 +3275,8 @@ fn handle_interfaces<B: SystemBackend>(
                     .find(|(i, r)| macsec_iface_obj_id(r, *i) == id)
                 {
                     let mut rep = base_reply(msg);
-                    rep.fields.extend(encode_macsec_interface(mr, mi, &guard).fields);
+                    rep.fields
+                        .extend(encode_macsec_interface(mr, mi, &guard).fields);
                     return rep;
                 }
                 return error_reply(msg, ERR_NO_ITEM, "MACsec interface not found");
@@ -3200,7 +3296,17 @@ fn handle_interfaces<B: SystemBackend>(
                 }
                 return error_reply(msg, ERR_NO_ITEM, "CAP interface not found");
             }
-            let (ifaces, bridges, vlans, wg_rows, gre_rows, ipip_rows, eoip_rows, macvlan_rows, uptime_secs) = {
+            let (
+                ifaces,
+                bridges,
+                vlans,
+                wg_rows,
+                gre_rows,
+                ipip_rows,
+                eoip_rows,
+                macvlan_rows,
+                uptime_secs,
+            ) = {
                 let guard = engine.lock().expect("engine mutex poisoned");
                 let b = guard.backend();
                 (
@@ -3426,7 +3532,11 @@ fn handle_interfaces<B: SystemBackend>(
                         .or_else(|| msg.get_text(0x07E5))
                         .filter(|s| !s.is_empty() && s != "0.0.0.0");
                     let Some(remote) = remote else {
-                        return error_reply(msg, ERR_FAILED, "Remote Address is required for GRE Tunnel");
+                        return error_reply(
+                            msg,
+                            ERR_FAILED,
+                            "Remote Address is required for GRE Tunnel",
+                        );
                     };
                     let mut parts = vec![
                         format!("name=\"{name}\""),
@@ -3442,7 +3552,10 @@ fn handle_interfaces<B: SystemBackend>(
                         parts.push(format!("mtu={mtu}"));
                     }
                     if let Some(clamp) = msg.get_bool(0x07D6) {
-                        parts.push(format!("clamp-tcp-mss={}", if clamp { "yes" } else { "no" }));
+                        parts.push(format!(
+                            "clamp-tcp-mss={}",
+                            if clamp { "yes" } else { "no" }
+                        ));
                     }
                     if let Some(dis) = msg.get_bool(STD_DISABLED) {
                         parts.push(format!("disabled={}", if dis { "yes" } else { "no" }));
@@ -3460,7 +3573,11 @@ fn handle_interfaces<B: SystemBackend>(
                         .or_else(|| msg.get_text(0x07E3))
                         .filter(|s| !s.is_empty() && s != "0.0.0.0");
                     let Some(remote) = remote else {
-                        return error_reply(msg, ERR_FAILED, "Remote Address is required for IP Tunnel");
+                        return error_reply(
+                            msg,
+                            ERR_FAILED,
+                            "Remote Address is required for IP Tunnel",
+                        );
                     };
                     let mut parts = vec![
                         format!("name=\"{name}\""),
@@ -3476,7 +3593,10 @@ fn handle_interfaces<B: SystemBackend>(
                         parts.push(format!("mtu={mtu}"));
                     }
                     if let Some(clamp) = msg.get_bool(0x07D6) {
-                        parts.push(format!("clamp-tcp-mss={}", if clamp { "yes" } else { "no" }));
+                        parts.push(format!(
+                            "clamp-tcp-mss={}",
+                            if clamp { "yes" } else { "no" }
+                        ));
                     }
                     if let Some(dis) = msg.get_bool(STD_DISABLED) {
                         parts.push(format!("disabled={}", if dis { "yes" } else { "no" }));
@@ -3545,7 +3665,9 @@ fn handle_interfaces<B: SystemBackend>(
                         "/interface vrrp add name=\"{name}\" interface={parent} vrid={vrid} priority={prio}"
                     )
                 }
-                _ => return error_reply(msg, ERR_UNSUPPORTED, "Unsupported virtual interface kind"),
+                _ => {
+                    return error_reply(msg, ERR_UNSUPPORTED, "Unsupported virtual interface kind");
+                }
             };
             if let Err(e) = guard.execute(&cmd_str, &session.username) {
                 return error_reply(msg, ERR_FAILED, &e);
@@ -3658,32 +3780,59 @@ fn handle_interfaces<B: SystemBackend>(
                     {
                         let mut patch = BTreeMap::new();
                         if iface.kind == "gre" {
-                            if let Some((ip, _)) = msg.get_msg(0x07E5).and_then(extract_addr_msg_v4) {
+                            if let Some((ip, _)) = msg.get_msg(0x07E5).and_then(extract_addr_msg_v4)
+                            {
                                 patch.insert("remote-address".into(), ip);
                             }
                             if let Some(la) = msg.get_u32(0x07D1) {
-                                patch.insert("local-address".into(), if la == 0 { String::new() } else { le_u32_to_ipv4(la).to_string() });
+                                patch.insert(
+                                    "local-address".into(),
+                                    if la == 0 {
+                                        String::new()
+                                    } else {
+                                        le_u32_to_ipv4(la).to_string()
+                                    },
+                                );
                             }
                         } else if iface.kind == "ipip" {
-                            if let Some((ip, _)) = msg.get_msg(0x07E3).and_then(extract_addr_msg_v4) {
+                            if let Some((ip, _)) = msg.get_msg(0x07E3).and_then(extract_addr_msg_v4)
+                            {
                                 patch.insert("remote-address".into(), ip);
                             }
                             if let Some(la) = msg.get_u32(0x03E9) {
-                                patch.insert("local-address".into(), if la == 0 { String::new() } else { le_u32_to_ipv4(la).to_string() });
+                                patch.insert(
+                                    "local-address".into(),
+                                    if la == 0 {
+                                        String::new()
+                                    } else {
+                                        le_u32_to_ipv4(la).to_string()
+                                    },
+                                );
                             }
                         } else if iface.kind == "eoip" {
-                            if let Some((ip, _)) = msg.get_msg(0x07E1).and_then(extract_addr_msg_v4) {
+                            if let Some((ip, _)) = msg.get_msg(0x07E1).and_then(extract_addr_msg_v4)
+                            {
                                 patch.insert("remote-address".into(), ip);
                             }
                             if let Some(la) = msg.get_u32(0x07D1) {
-                                patch.insert("local-address".into(), if la == 0 { String::new() } else { le_u32_to_ipv4(la).to_string() });
+                                patch.insert(
+                                    "local-address".into(),
+                                    if la == 0 {
+                                        String::new()
+                                    } else {
+                                        le_u32_to_ipv4(la).to_string()
+                                    },
+                                );
                             }
                             if let Some(tid) = msg.get_u32(0x07D3) {
                                 patch.insert("tunnel-id".into(), tid.to_string());
                             }
                         } else if iface.kind == "macvlan" {
                             if let Some(m) = msg.get_u32(0x07D2) {
-                                patch.insert("mode".into(), if m == 4 { "bridge" } else { "private" }.into());
+                                patch.insert(
+                                    "mode".into(),
+                                    if m == 4 { "bridge" } else { "private" }.into(),
+                                );
                             }
                         }
                         if let Some(mtu) = msg.get_u32(0x10064).filter(|&m| m >= 64) {
@@ -4022,10 +4171,7 @@ fn handle_ip_addresses<B: SystemBackend>(
                 };
                 let mut parts = vec![format!("/ip address set {}", rec.id)];
                 if let Some(disabled) = msg.get_bool(STD_DISABLED) {
-                    parts.push(format!(
-                        "disabled={}",
-                        if disabled { "yes" } else { "no" }
-                    ));
+                    parts.push(format!("disabled={}", if disabled { "yes" } else { "no" }));
                 }
                 if let Some(comment) = msg.get_text(STD_COMMENT) {
                     parts.push(format!("comment=\"{}\"", comment.replace('"', "\\\"")));
@@ -4322,10 +4468,7 @@ fn handle_ip_services<B: SystemBackend>(
                 o.add_u32(STD_ID, id);
                 o.add_u32(0x13, 0xFFFF_FFFF);
                 let name = r.get("name").map(String::as_str).unwrap_or("");
-                let port: u32 = r
-                    .get("port")
-                    .and_then(|p| p.parse().ok())
-                    .unwrap_or(0);
+                let port: u32 = r.get("port").and_then(|p| p.parse().ok()).unwrap_or(0);
                 let disabled = r.get("disabled").map(String::as_str) == Some("yes");
                 o.add_string(0x01, name);
                 o.add_string(STD_NAME, name);
@@ -4389,10 +4532,7 @@ fn handle_ip_services<B: SystemBackend>(
                 parts.push(format!("port={port}"));
             }
             if let Some(disabled) = msg.get_bool(STD_DISABLED) {
-                parts.push(format!(
-                    "disabled={}",
-                    if disabled { "yes" } else { "no" }
-                ));
+                parts.push(format!("disabled={}", if disabled { "yes" } else { "no" }));
             }
             if let Err(e) = guard.execute(&parts.join(" "), &session.username) {
                 return error_reply(msg, ERR_FAILED, &e);
@@ -4462,14 +4602,11 @@ fn handle_terminal<B: SystemBackend>(
                 return vec![error_reply(msg, ERR_NO_ITEM, "Unknown terminal")];
             };
 
-            let redraw_line =
-                |out: &mut Vec<u8>, prompt: &str, line: &str, ctx: &[String]| {
-                    out.extend_from_slice(b"\r\x1b[K");
-                    out.extend_from_slice(openros_cli::format_colored_prompt(prompt).as_bytes());
-                    out.extend_from_slice(
-                        openros_cli::highlight_routeros_line(line, ctx).as_bytes(),
-                    );
-                };
+            let redraw_line = |out: &mut Vec<u8>, prompt: &str, line: &str, ctx: &[String]| {
+                out.extend_from_slice(b"\r\x1b[K");
+                out.extend_from_slice(openros_cli::format_colored_prompt(prompt).as_bytes());
+                out.extend_from_slice(openros_cli::highlight_routeros_line(line, ctx).as_bytes());
+            };
 
             let mut out_bytes = Vec::new();
             for &b in input {
@@ -4636,8 +4773,9 @@ fn handle_terminal<B: SystemBackend>(
                                 &session.username,
                             ) {
                                 Ok(out) => {
-                                    out_bytes
-                                        .extend_from_slice(out.text.replace('\n', "\r\n").as_bytes());
+                                    out_bytes.extend_from_slice(
+                                        out.text.replace('\n', "\r\n").as_bytes(),
+                                    );
                                 }
                                 Err(err) => {
                                     out_bytes.extend_from_slice(
@@ -4724,7 +4862,11 @@ fn handle_terminal<B: SystemBackend>(
             }
             Vec::new()
         }
-        _ => vec![error_reply(msg, ERR_UNSUPPORTED, "Unsupported terminal action")],
+        _ => vec![error_reply(
+            msg,
+            ERR_UNSUPPORTED,
+            "Unsupported terminal action",
+        )],
     }
 }
 
@@ -4924,7 +5066,8 @@ fn handle_gui_transfer<B: SystemBackend>(
                 return error_reply(msg, ERR_FAILED, "missing upload filename");
             };
             let clean_path = raw_path.replace('\\', "/");
-            let Some(fname_os) = std::path::Path::new(clean_path.trim_start_matches('/')).file_name()
+            let Some(fname_os) =
+                std::path::Path::new(clean_path.trim_start_matches('/')).file_name()
             else {
                 return error_reply(msg, ERR_FAILED, "invalid upload filename");
             };
@@ -5010,9 +5153,7 @@ fn handle_gui_transfer<B: SystemBackend>(
                 }
                 eof_flag || (up.expected_size > 0 && up.bytes_written >= up.expected_size)
             };
-            if should_finalize
-                && let Some(up) = session.uploads.remove(&handle)
-            {
+            if should_finalize && let Some(up) = session.uploads.remove(&handle) {
                 match up.finalize() {
                     Ok((fname, sz)) => {
                         if let Ok(mut g) = engine.lock() {
@@ -5026,7 +5167,11 @@ fn handle_gui_transfer<B: SystemBackend>(
                         }
                     }
                     Err(e) => {
-                        return error_reply(msg, ERR_FAILED, &format!("finalize upload failed: {e}"));
+                        return error_reply(
+                            msg,
+                            ERR_FAILED,
+                            &format!("finalize upload failed: {e}"),
+                        );
                     }
                 }
             }
@@ -5103,8 +5248,7 @@ fn handle_gui_transfer<B: SystemBackend>(
             if let Some(h) = handle {
                 session.downloads.remove(&h);
                 if let Some(up) = session.uploads.remove(&h) {
-                    let complete =
-                        up.expected_size == 0 || up.bytes_written >= up.expected_size;
+                    let complete = up.expected_size == 0 || up.bytes_written >= up.expected_size;
                     if cmd == 5 && complete && up.bytes_written > 0 {
                         if let Ok((fname, sz)) = up.finalize()
                             && let Ok(mut g) = engine.lock()
@@ -5143,7 +5287,10 @@ fn handle_gui_transfer<B: SystemBackend>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ecsrp5::{ec_add, ec_mul, ec_neg, gen_stream_keys, generator_g, lift_x, password_validator_priv, redp1, to_montgomery};
+    use crate::ecsrp5::{
+        ec_add, ec_mul, ec_neg, gen_stream_keys, generator_g, lift_x, password_validator_priv,
+        redp1, to_montgomery,
+    };
     use num_bigint::BigUint;
     use openros_sys::MockBackend;
 
@@ -5244,7 +5391,10 @@ mod tests {
             let gz = files.get(&format!("{module}.jg")).expect("module present");
             assert_eq!(&gz[..2], &[0x1f, 0x8b], "{module}.jg must be gzipped");
         }
-        assert_eq!(files.get("skins/.json").map(Vec::as_slice), Some(&b"{}"[..]));
+        assert_eq!(
+            files.get("skins/.json").map(Vec::as_slice),
+            Some(&b"{}"[..])
+        );
     }
 
     #[test]
@@ -5916,7 +6066,11 @@ mod tests {
         set_br.add_u32(0x006B, 99);
         set_br.add_string(STD_COMMENT, "core-bridge");
         let rep = dispatch_message(&mut session, &set_br, &engine);
-        assert!(rep[0].get_u32(SYS_ERRNO).is_none(), "bridge set failed: {:?}", rep[0].get_text(SYS_ERRSTR));
+        assert!(
+            rep[0].get_u32(SYS_ERRNO).is_none(),
+            "bridge set failed: {:?}",
+            rep[0].get_text(SYS_ERRSTR)
+        );
 
         let mut get_br = M2Message::new();
         get_br.add_u32_array(SYS_TO, vec![20, 0]);
@@ -6050,9 +6204,15 @@ mod tests {
             })
             .expect("log rows array");
         assert!(!lg_objs.is_empty());
-        assert!(lg_objs[0].get_u32(m2::STD_NEXT).is_some(), "ordered log row must carry STD_NEXT");
+        assert!(
+            lg_objs[0].get_u32(m2::STD_NEXT).is_some(),
+            "ordered log row must carry STD_NEXT"
+        );
         let topic_arr = lg_objs[0].get_u32_array(0x04).expect("log topics U4");
-        assert!(topic_arr.iter().all(|&id| id > 0), "log topic refs must be > 0");
+        assert!(
+            topic_arr.iter().all(|&id| id > 0),
+            "log topic refs must be > 0"
+        );
 
         // 8. Clock [24,7] Timezone dropdown + [24,0] set Asia/Jakarta (+07:00 = 25200s)
         let mut tz_req = M2Message::new();
@@ -6082,7 +6242,10 @@ mod tests {
         dc_req.add_u32_array(SYS_TO, vec![14, 1]);
         dc_req.add_u32(SYS_CMD, STD_LIST);
         let dc_rep = dispatch_message(&mut session, &dc_req, &engine);
-        assert!(dc_rep[0].get_u32(STD_COUNT).is_some(), "DNS Cache [14,1] must return list_reply");
+        assert!(
+            dc_rep[0].get_u32(STD_COUNT).is_some(),
+            "DNS Cache [14,1] must return list_reply"
+        );
 
         let mut ad_add = M2Message::new();
         ad_add.add_u32_array(SYS_TO, vec![14, 5]);
@@ -6112,9 +6275,21 @@ mod tests {
                 _ => None,
             })
             .expect("arp list");
-        assert_eq!(arp_objs[0].get_u32(0x0A), Some(1), "ARP VRF must be main (1)");
-        assert_eq!(arp_objs[0].get_text(0x09).as_deref(), Some("permanent"), "ARP status must be populated");
-        assert_eq!(arp_objs[0].get_bool(0x06), Some(true), "ARP complete flag must be set");
+        assert_eq!(
+            arp_objs[0].get_u32(0x0A),
+            Some(1),
+            "ARP VRF must be main (1)"
+        );
+        assert_eq!(
+            arp_objs[0].get_text(0x09).as_deref(),
+            Some("permanent"),
+            "ARP status must be populated"
+        );
+        assert_eq!(
+            arp_objs[0].get_bool(0x06),
+            Some(true),
+            "ARP complete flag must be set"
+        );
 
         // 11. Tier 7 WinBox windows: SNMP [34], Netwatch [51,1], Certificates [19,1]
         let mut snmp_set = M2Message::new();
@@ -6198,7 +6373,11 @@ mod tests {
         prof_get.add_u32(SYS_CMD, STD_GET);
         prof_get.add_u32(STD_ID, 0);
         let p_rep = dispatch_message(&mut session, &prof_get, &engine);
-        assert_eq!(p_rep[0].get_u32(0x09), Some(pool_id), "remote-address must roundtrip as Pool ID");
+        assert_eq!(
+            p_rep[0].get_u32(0x09),
+            Some(pool_id),
+            "remote-address must roundtrip as Pool ID"
+        );
         assert_eq!(
             p_rep[0].get_u32(0x07),
             Some(ipv4_to_le_u32(Ipv4Addr::new(10, 50, 0, 1)))
@@ -6547,7 +6726,11 @@ mod tests {
         wg_add.add_u32(0x10064, 1420);
         let add_rep = dispatch_message(&mut session, &wg_add, &engine);
         assert!(add_rep[0].get_u32(SYS_ERRNO).is_none());
-        let wgs = engine.lock().unwrap().backend().list_generic("interface/wireguard");
+        let wgs = engine
+            .lock()
+            .unwrap()
+            .backend()
+            .list_generic("interface/wireguard");
         assert_eq!(wgs.len(), 1);
         assert_eq!(wgs[0].get("listen-port").map(String::as_str), Some("13231"));
         assert!(!wgs[0].get("public-key").unwrap().is_empty());
@@ -6559,7 +6742,10 @@ mod tests {
         allowed_v4.add_u32(0xFEFF25, 32);
         let mut allowed_v6 = M2Message::new();
         allowed_v6.add_u32(0xFEFF1F, 2);
-        allowed_v6.add_ip6(0xFEFF21, "fd00::2".parse::<std::net::Ipv6Addr>().unwrap().octets());
+        allowed_v6.add_ip6(
+            0xFEFF21,
+            "fd00::2".parse::<std::net::Ipv6Addr>().unwrap().octets(),
+        );
         allowed_v6.add_u32(0xFEFF25, 128);
         let mut client_ep = M2Message::new();
         client_ep.add_u32(0xFEFF1F, 1);
@@ -6578,7 +6764,11 @@ mod tests {
         peer_add.add_bool(0x406, true); // responder
         peer_add.add_msg(0x3FD, client_ep);
         let p_rep = dispatch_message(&mut session, &peer_add, &engine);
-        assert!(p_rep[0].get_u32(SYS_ERRNO).is_none(), "peer add err: {:?}", p_rep[0].get_text(SYS_ERRSTR));
+        assert!(
+            p_rep[0].get_u32(SYS_ERRNO).is_none(),
+            "peer add err: {:?}",
+            p_rep[0].get_text(SYS_ERRSTR)
+        );
         let pid = p_rep[0].get_u32(STD_ID).expect("peer id");
 
         // 3. STD_GET on [20, 110] must return M3f0 with 0xFEFF1F/0xFEFF20/0xFEFF25 + Client Config s403
@@ -6600,12 +6790,19 @@ mod tests {
             .expect("M3f0 allowed-address");
         assert_eq!(m3f0.len(), 2);
         assert_eq!(m3f0[0].get_u32(0xFEFF1F), Some(1));
-        assert_eq!(m3f0[0].get_u32(0xFEFF20), Some(ipv4_to_le_u32(Ipv4Addr::new(10, 88, 0, 2))));
+        assert_eq!(
+            m3f0[0].get_u32(0xFEFF20),
+            Some(ipv4_to_le_u32(Ipv4Addr::new(10, 88, 0, 2)))
+        );
         assert_eq!(m3f0[0].get_u32(0xFEFF25), Some(32));
         assert_eq!(m3f0[1].get_u32(0xFEFF1F), Some(2));
         assert_eq!(m3f0[1].get_u32(0xFEFF25), Some(128));
         let cfg = g_rep[0].get_text(0x403).expect("Client Config s403");
-        assert!(cfg.contains("[Interface]") && cfg.contains("[Peer]") && cfg.contains("Endpoint = 203.0.113.1:13231"));
+        assert!(
+            cfg.contains("[Interface]")
+                && cfg.contains("[Peer]")
+                && cfg.contains("Endpoint = 203.0.113.1:13231")
+        );
 
         // 4. STD_SET on [20, 110] updates allowed-address to 0.0.0.0/0 & comment
         let mut all0 = M2Message::new();
@@ -6804,8 +7001,11 @@ mod tests {
         let engine = Arc::new(Mutex::new(Engine::new(openros_sys::MockBackend::new())));
         {
             let mut g = engine.lock().unwrap();
-            g.execute("/ip address add address=192.168.211.1/24 interface=ether2", "admin")
-                .unwrap();
+            g.execute(
+                "/ip address add address=192.168.211.1/24 interface=ether2",
+                "admin",
+            )
+            .unwrap();
         }
         let mut session = SessionState::new("admin".into());
 
@@ -6826,7 +7026,10 @@ mod tests {
                 _ => None,
             })
             .unwrap_or_default();
-        assert!(cap_ids.contains(&STD_SETUP), "DHCP Server must advertise STD_SETUP");
+        assert!(
+            cap_ids.contains(&STD_SETUP),
+            "DHCP Server must advertise STD_SETUP"
+        );
 
         // 2. Step through WinBox 4 DHCP Setup wizard on ether2 (index 2)
         let mut cur_state = M2Message::new();
@@ -6855,13 +7058,20 @@ mod tests {
                 .cloned()
                 .unwrap_or_default();
         }
-        assert!(finished, "DHCP Setup wizard must complete with STD_FINISHED=true");
+        assert!(
+            finished,
+            "DHCP Setup wizard must complete with STD_FINISHED=true"
+        );
 
         // 3. Verify wizard created Pool, Network, and DHCP Server
         let (pools, nets, servers) = {
             let g = engine.lock().unwrap();
             let b = g.backend();
-            (b.list_pools(), b.list_dhcp_networks(), b.list_dhcp_servers())
+            (
+                b.list_pools(),
+                b.list_dhcp_networks(),
+                b.list_dhcp_servers(),
+            )
         };
         assert_eq!(pools.len(), 1);
         assert_eq!(pools[0].ranges, "192.168.211.2-192.168.211.254");
@@ -6896,10 +7106,8 @@ mod tests {
 
     #[test]
     fn winbox_system_packages_and_update_flow() {
-        let tmp_dir = std::env::temp_dir().join(format!(
-            "openros-wb-pkg-test-{}",
-            std::process::id()
-        ));
+        let tmp_dir =
+            std::env::temp_dir().join(format!("openros-wb-pkg-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp_dir);
         std::fs::create_dir_all(tmp_dir.join("packages")).unwrap();
         std::fs::write(tmp_dir.join("packages/extra-tools.sqfs"), b"fake-sqfs").unwrap();
@@ -7000,14 +7208,23 @@ mod tests {
         chk_req.add_u32(SYS_CMD, STD_START);
         let chk_rep = dispatch_message(&mut session, &chk_req, &engine);
         assert_eq!(chk_rep[0].get_bool(STD_FINISHED), Some(true));
-        assert!(chk_rep[0].get_text(0x01).unwrap_or_default().contains("extra packages: 1"));
+        assert!(
+            chk_rep[0]
+                .get_text(0x01)
+                .unwrap_or_default()
+                .contains("extra packages: 1")
+        );
 
         // 5. Check For Updates [24, 24] STD_SUBSCRIBE + SET channel=testing pushes live item update
         let mut upd_sub = M2Message::new();
         upd_sub.add_u32_array(SYS_TO, vec![24, 24]);
         upd_sub.add_u32_array(SYS_FROM, vec![7, 42]);
         upd_sub.add_u32(SYS_CMD, STD_SUBSCRIBE);
-        assert!(dispatch_message(&mut session, &upd_sub, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &upd_sub, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
 
         let mut upd_set = M2Message::new();
         upd_set.add_u32_array(SYS_TO, vec![24, 24]);
@@ -7031,7 +7248,11 @@ mod tests {
             let mut stale = engine.lock().unwrap().package_update_state();
             stale.latest_version = "0.1.0".into();
             stale.changelog = "stale old changelog".into();
-            engine.lock().unwrap().save_package_update_state(&stale).unwrap();
+            engine
+                .lock()
+                .unwrap()
+                .save_package_update_state(&stale)
+                .unwrap();
             let refreshed = engine.lock().unwrap().package_update_state();
             assert_eq!(refreshed.latest_version, env!("CARGO_PKG_VERSION"));
             assert!(refreshed.changelog.is_empty());
@@ -7042,10 +7263,8 @@ mod tests {
 
     #[test]
     fn winbox_file_upload_and_files_list_roundtrip() {
-        let tmp_dir = std::env::temp_dir().join(format!(
-            "openros-wb-upload-test-{}",
-            std::process::id()
-        ));
+        let tmp_dir =
+            std::env::temp_dir().join(format!("openros-wb-upload-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp_dir);
         let mut eng = Engine::new(openros_sys::MockBackend::new());
         eng.set_files_dir(tmp_dir.clone());
@@ -7136,10 +7355,9 @@ mod tests {
         let qts = qt_rep[0].get_msg_array(STD_OBJECTS).unwrap_or(&[]);
         assert!(qts.len() >= 10, "expected built-in RouterOS queue types");
         assert!(
-            qts.iter()
-                .any(|q| q.get_u32(STD_ID) == Some(0xFFFF_FFFE)
-                    && q.get_text(0x16).as_deref() == Some("default-small")
-                    && q.get_u32(0x15) == Some(2)),
+            qts.iter().any(|q| q.get_u32(STD_ID) == Some(0xFFFF_FFFE)
+                && q.get_text(0x16).as_deref() == Some("default-small")
+                && q.get_u32(0x15) == Some(2)),
             "default-small must have STD_ID=0xFFFF_FFFE and kind=2 (pfifo)"
         );
 
@@ -7240,11 +7458,18 @@ mod tests {
         tg_set.add_u32_array(SYS_TO, vec![119, 1]);
         tg_set.add_u32(SYS_CMD, STD_ITEM_SET);
         tg_set.add_u32(0x05, 7);
-        assert!(dispatch_message(&mut session, &tg_set, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &tg_set, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
         let mut tg_start = M2Message::new();
         tg_start.add_u32_array(SYS_TO, vec![119, 1]);
         tg_start.add_u32(SYS_CMD, 1);
-        assert_eq!(dispatch_message(&mut session, &tg_start, &engine)[0].get_bool(0x01), Some(true));
+        assert_eq!(
+            dispatch_message(&mut session, &tg_start, &engine)[0].get_bool(0x01),
+            Some(true)
+        );
         let mut tg_get = M2Message::new();
         tg_get.add_u32_array(SYS_TO, vec![119, 1]);
         tg_get.add_u32(SYS_CMD, STD_ITEM_GET);
@@ -7260,14 +7485,21 @@ mod tests {
         em_set.add_u32(0x07, 587);
         em_set.add_u32(0x0D, 2); // start tls
         em_set.add_string(0x03, "dionipe@openros.id");
-        assert!(dispatch_message(&mut session, &em_set, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &em_set, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
         let mut em_get = M2Message::new();
         em_get.add_u32_array(SYS_TO, vec![40]);
         em_get.add_u32(SYS_CMD, STD_ITEM_GET);
         let em_rep = dispatch_message(&mut session, &em_get, &engine);
         assert_eq!(em_rep[0].get_u32(0x07), Some(587));
         assert_eq!(em_rep[0].get_u32(0x0D), Some(2));
-        assert_eq!(em_rep[0].get_text(0x03).as_deref(), Some("dionipe@openros.id"));
+        assert_eq!(
+            em_rep[0].get_text(0x03).as_deref(),
+            Some("dionipe@openros.id")
+        );
 
         // 4. Traffic Flow Settings ([97, 1]) & Targets ([97, 2])
         let mut tf_set = M2Message::new();
@@ -7276,7 +7508,11 @@ mod tests {
         tf_set.add_bool(0x01, true);
         tf_set.add_u32_array(0x02, vec![1]); // ether1
         tf_set.add_u32(0x04, 1024);
-        assert!(dispatch_message(&mut session, &tf_set, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &tf_set, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
         let mut tf_get = M2Message::new();
         tf_get.add_u32_array(SYS_TO, vec![97, 1]);
         tf_get.add_u32(SYS_CMD, STD_ITEM_GET);
@@ -7290,7 +7526,11 @@ mod tests {
         tgt_add.add_u32(0x01, ipv4_to_le_u32(Ipv4Addr::new(10, 0, 0, 50)));
         tgt_add.add_u32(0x02, 2055);
         tgt_add.add_u32(0x03, 10); // IPFIX
-        assert!(dispatch_message(&mut session, &tgt_add, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &tgt_add, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
 
         // 5. Speed Test ([29, 2]) capabilities & cancel
         let mut st_cap = M2Message::new();
@@ -7325,7 +7565,11 @@ mod tests {
         gps_set.add_bool(0x01, true);
         gps_set.add_u32(0x02, 4); // usb1 (/dev/ttyACM0)
         gps_set.add_bool(0x03, true);
-        assert!(dispatch_message(&mut session, &gps_set, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &gps_set, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
         let mut gps_get = M2Message::new();
         gps_get.add_u32_array(SYS_TO, vec![58, 1]);
         gps_get.add_u32(SYS_CMD, STD_ITEM_GET);
@@ -7341,7 +7585,11 @@ mod tests {
         ups_add.add_u32(SYS_CMD, STD_ADD);
         ups_add.add_string(0x02, "apc-rack");
         ups_add.add_u32(0x1A, 100); // usbhid1
-        assert!(dispatch_message(&mut session, &ups_add, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &ups_add, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
         let ups_rows = engine.lock().unwrap().backend().list_generic("system/ups");
         let nut_cfg = extra_packages::render_nut_ups_conf(&ups_rows);
         assert!(nut_cfg.contains("[apc-rack]") && nut_cfg.contains("driver = usbhid-ups"));
@@ -7352,12 +7600,18 @@ mod tests {
         c_add.add_u32(SYS_CMD, STD_ADD);
         c_add.add_string(STD_NAME, "pihole");
         c_add.add_string(0x13, "pihole/pihole:latest");
-        let c_id = dispatch_message(&mut session, &c_add, &engine)[0].get_u32(STD_ID).unwrap();
+        let c_id = dispatch_message(&mut session, &c_add, &engine)[0]
+            .get_u32(STD_ID)
+            .unwrap();
         let mut c_start = M2Message::new();
         c_start.add_u32_array(SYS_TO, vec![146]);
         c_start.add_u32(SYS_CMD, 2);
         c_start.add_u32(STD_ID, c_id);
-        assert!(dispatch_message(&mut session, &c_start, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &c_start, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
         let mut c_list = M2Message::new();
         c_list.add_u32_array(SYS_TO, vec![146, 1]);
         c_list.add_u32(SYS_CMD, STD_LIST);
@@ -7378,14 +7632,22 @@ mod tests {
         um_r.add_string(STD_NAME, "nas-core");
         um_r.add_msg(0x05, r_addr);
         um_r.add_string(0x01, "supersecret");
-        assert!(dispatch_message(&mut session, &um_r, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &um_r, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
 
         let mut um_u = M2Message::new();
         um_u.add_u32_array(SYS_TO, vec![100, 4]);
         um_u.add_u32(SYS_CMD, STD_ADD);
         um_u.add_string(STD_NAME, "alice");
         um_u.add_string(0x01, "pass123");
-        assert!(dispatch_message(&mut session, &um_u, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &um_u, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
 
         let (um_routers, um_users) = {
             let g = engine.lock().unwrap();
@@ -7406,14 +7668,20 @@ mod tests {
         mq_add.add_string(STD_NAME, "local-mqtt");
         mq_add.add_string(0x01, "127.0.0.1");
         mq_add.add_u32(0x02, 1883);
-        let mq_id = dispatch_message(&mut session, &mq_add, &engine)[0].get_u32(STD_ID).unwrap();
+        let mq_id = dispatch_message(&mut session, &mq_add, &engine)[0]
+            .get_u32(STD_ID)
+            .unwrap();
         let mut mq_pub = M2Message::new();
         mq_pub.add_u32_array(SYS_TO, vec![143, 1]);
         mq_pub.add_u32(SYS_CMD, 1);
         mq_pub.add_u32(STD_ID, mq_id);
         mq_pub.add_string(0x02, "openros/test");
         mq_pub.add_string(0x03, "hello");
-        assert!(dispatch_message(&mut session, &mq_pub, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &mq_pub, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
 
         // 6. IPv6 ND ([31, 1] Interface + [31, 2] Prefix + radvd.conf render)
         let mut nd_if = M2Message::new();
@@ -7421,15 +7689,26 @@ mod tests {
         nd_if.add_u32(SYS_CMD, STD_ADD);
         nd_if.add_u32(0x01, 1); // ether1
         nd_if.add_u32(0x0A, 1800);
-        assert!(dispatch_message(&mut session, &nd_if, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &nd_if, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
 
         let mut nd_pfx = M2Message::new();
         nd_pfx.add_u32_array(SYS_TO, vec![31, 2]);
         nd_pfx.add_u32(SYS_CMD, STD_ADD);
-        nd_pfx.add_ip6(0x01, std::net::Ipv6Addr::new(0x2001, 0x0db8, 1, 0, 0, 0, 0, 0).octets());
+        nd_pfx.add_ip6(
+            0x01,
+            std::net::Ipv6Addr::new(0x2001, 0x0db8, 1, 0, 0, 0, 0, 0).octets(),
+        );
         nd_pfx.add_u32(0x02, 64);
         nd_pfx.add_u32(0x03, 1); // ether1
-        assert!(dispatch_message(&mut session, &nd_pfx, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &nd_pfx, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
 
         let (nd_ifs, nd_pfxs) = {
             let g = engine.lock().unwrap();
@@ -7445,10 +7724,8 @@ mod tests {
     #[test]
     fn winbox_certificates_sign_ovpn_export_and_pppoe_scan() {
         let mut eng = Engine::new(openros_sys::MockBackend::new());
-        let tmp_dir = std::env::temp_dir().join(format!(
-            "openros-ovpn-winbox-test-{}",
-            std::process::id()
-        ));
+        let tmp_dir =
+            std::env::temp_dir().join(format!("openros-ovpn-winbox-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp_dir);
         eng.set_files_dir(tmp_dir.clone());
         let engine = Arc::new(Mutex::new(eng));
@@ -7490,12 +7767,9 @@ mod tests {
             .get_msg_array(STD_OBJECTS)
             .unwrap()
             .to_vec();
-        assert!(
-            c_objs2
-                .iter()
-                .any(|o| o.get_text(STD_NAME).as_deref() == Some("cert1")
-                    && o.get_u32(0x5B) == Some(1))
-        );
+        assert!(c_objs2.iter().any(
+            |o| o.get_text(STD_NAME).as_deref() == Some("cert1") && o.get_u32(0x5B) == Some(1)
+        ));
 
         // 3. Add OVPN Server ([27, 54]) using signed cert1 + Export .ovpn ([27, 53] cmd=421)
         let mut ov_add = M2Message::new();
@@ -7556,7 +7830,11 @@ mod tests {
         bc_add.add_u32(0x2C220A, bi_id);
         bc_add.add_msg(0x2C2202, r_addr);
         bc_add.add_u32(0x2C2011, 65000);
-        assert!(dispatch_message(&mut session, &bc_add, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &bc_add, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
 
         // 3. MPLS LDP Instance ([44, 144]) + LDP Interface ([44, 145]) + MPLS Interface ([44, 151])
         let mut ldp_add = M2Message::new();
@@ -7564,13 +7842,21 @@ mod tests {
         ldp_add.add_u32(SYS_CMD, STD_ADD);
         ldp_add.add_u32(0x2C9001, ipv4_to_le_u32(Ipv4Addr::new(10, 255, 0, 1)));
         ldp_add.add_string(STD_COMMENT, "core-ldp");
-        assert!(dispatch_message(&mut session, &ldp_add, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &ldp_add, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
 
         let mut ldp_if = M2Message::new();
         ldp_if.add_u32_array(SYS_TO, vec![44, 145]);
         ldp_if.add_u32(SYS_CMD, STD_ADD);
         ldp_if.add_u32(0x2C9101, 1); // ether1
-        assert!(dispatch_message(&mut session, &ldp_if, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &ldp_if, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
 
         // 4. Verify Hybrid routing configs: BIRD 3 owns BGP (inherited from instance!), FRR owns MPLS LDP
         let snap = engine.lock().unwrap().backend().snapshot();
@@ -7583,7 +7869,11 @@ mod tests {
         );
         let frr = openros_routing::render_frr_config(&cfg).unwrap();
         assert!(!frr.contains("router bgp"));
-        assert!(frr.contains("mpls ldp") && frr.contains("router-id 10.255.0.1") && frr.contains("interface ether1"));
+        assert!(
+            frr.contains("mpls ldp")
+                && frr.contains("router-id 10.255.0.1")
+                && frr.contains("interface ether1")
+        );
     }
 
     #[test]
@@ -7606,7 +7896,9 @@ mod tests {
                     state.add_u32(0x01, 1); // ether1
                 }
                 2 => {
-                    state.fields.retain(|(k, _)| !matches!(*k, 0x0B | 0x0C | 0x0D));
+                    state
+                        .fields
+                        .retain(|(k, _)| !matches!(*k, 0x0B | 0x0C | 0x0D));
                     state.add_u32(0x0B, ipv4_to_le_u32(Ipv4Addr::new(10, 5, 50, 1)));
                     state.add_u32(0x0C, ipv4_to_le_u32(Ipv4Addr::new(255, 255, 255, 0)));
                     state.add_bool(0x0D, true);
@@ -7664,14 +7956,22 @@ mod tests {
         bind_add.add_u32(SYS_CMD, STD_ADD);
         bind_add.add_u32(0x07, ipv4_to_le_u32(Ipv4Addr::new(10, 5, 50, 99)));
         bind_add.add_u32(0x06, 1); // bypassed
-        assert!(dispatch_message(&mut session, &bind_add, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &bind_add, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
 
         let mut wg_add = M2Message::new();
         wg_add.add_u32_array(SYS_TO, vec![63, 12]);
         wg_add.add_u32(SYS_CMD, STD_ADD);
         wg_add.add_u32(0x34, ipv4_to_le_u32(Ipv4Addr::new(1, 1, 1, 1)));
         wg_add.add_u32(0x28, 0); // accept
-        assert!(dispatch_message(&mut session, &wg_add, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &wg_add, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
 
         // 4. Verify nftables renders live table ip openros_hotspot with bypassed host & walled garden
         let snap = engine.lock().unwrap().backend().snapshot();
@@ -7736,18 +8036,30 @@ mod tests {
         set.add_u32(SYS_CMD, STD_SET);
         set.add_u32(STD_ID, id);
         set.add_bool(STD_DISABLED, true);
-        assert!(dispatch_message(&mut session, &set, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &set, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
 
         let mut rst = M2Message::new();
         rst.add_u32_array(SYS_TO, vec![23, 4]);
         rst.add_u32(SYS_CMD, 1);
-        assert!(dispatch_message(&mut session, &rst, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &rst, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
 
         let mut rem = M2Message::new();
         rem.add_u32_array(SYS_TO, vec![23, 4]);
         rem.add_u32(SYS_CMD, STD_REMOVE);
         rem.add_u32(STD_ID, id);
-        assert!(dispatch_message(&mut session, &rem, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &rem, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
         let after = dispatch_message(&mut session, &list, &engine)[0]
             .get_msg_array(STD_OBJECTS)
             .unwrap()
@@ -7766,7 +8078,11 @@ mod tests {
         mgr_set.add_u32(SYS_CMD, STD_ITEM_SET);
         mgr_set.add_bool(0x01, true);
         mgr_set.add_u32(0x08, 1); // suggest-same-version
-        assert!(dispatch_message(&mut session, &mgr_set, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &mgr_set, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
 
         let mut mgr_get = M2Message::new();
         mgr_get.add_u32_array(SYS_TO, vec![88, 155]);
@@ -7824,7 +8140,11 @@ mod tests {
         prov_add.add_u32(0x500A, 3); // create-dynamic-enabled
         prov_add.add_u32(0x500B, cfg_id);
         prov_add.add_string(0x500D, "office");
-        assert!(dispatch_message(&mut session, &prov_add, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &prov_add, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
 
         // 4. Create CAP Interface ([20, 0] kind=61) — previously failed with "Unsupported virtual interface kind"!
         let mut cap_add = M2Message::new();
@@ -7862,7 +8182,11 @@ mod tests {
         cap_rem.add_u32_array(SYS_TO, vec![20, 0]);
         cap_rem.add_u32(SYS_CMD, STD_REMOVE);
         cap_rem.add_u32(STD_ID, cap_id);
-        assert!(dispatch_message(&mut session, &cap_rem, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &cap_rem, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
     }
 
     #[test]
@@ -7887,8 +8211,15 @@ mod tests {
             .get_msg_array(STD_OBJECTS)
             .unwrap()
             .to_vec();
-        assert!(mp_objs.iter().any(|o| o.get_text(STD_NAME).as_deref() == Some("default")));
-        assert!(mp_objs.iter().any(|o| o.get_u32(STD_ID) == Some(mp_id) && o.get_text(STD_NAME).as_deref() == Some("1")));
+        assert!(
+            mp_objs
+                .iter()
+                .any(|o| o.get_text(STD_NAME).as_deref() == Some("default"))
+        );
+        assert!(
+            mp_objs.iter().any(|o| o.get_u32(STD_ID) == Some(mp_id)
+                && o.get_text(STD_NAME).as_deref() == Some("1"))
+        );
 
         // 2. MACsec interface ([20, 0] kind=65)
         let mut ms_add = M2Message::new();
@@ -7911,8 +8242,16 @@ mod tests {
         mv_add.add_string(0x10006, "macvlan1");
         mv_add.add_u32(0x07D1, 1); // ether1
         mv_add.add_u32(0x07D2, 1); // private
-        assert!(dispatch_message(&mut session, &mv_add, &engine)[0].get_u32(SYS_ERRNO).is_none());
-        let mv_rows = engine.lock().unwrap().backend().list_generic("interface/macvlan");
+        assert!(
+            dispatch_message(&mut session, &mv_add, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
+        let mv_rows = engine
+            .lock()
+            .unwrap()
+            .backend()
+            .list_generic("interface/macvlan");
         assert_eq!(mv_rows.len(), 1);
         assert_eq!(mv_rows[0].get("mode").map(String::as_str), Some("private"));
 
@@ -7922,9 +8261,20 @@ mod tests {
         gre_add.add_u32(SYS_CMD, STD_ADD);
         gre_add.add_u32(0x10001, 55);
         gre_add.add_string(0x10006, "gre-tunnel1");
-        gre_add.add_msg(0x07E5, make_v4_addr_msg(Ipv4Addr::new(192, 168, 200, 254), None));
-        assert!(dispatch_message(&mut session, &gre_add, &engine)[0].get_u32(SYS_ERRNO).is_none());
-        let gre_rows = engine.lock().unwrap().backend().list_generic("interface/gre");
+        gre_add.add_msg(
+            0x07E5,
+            make_v4_addr_msg(Ipv4Addr::new(192, 168, 200, 254), None),
+        );
+        assert!(
+            dispatch_message(&mut session, &gre_add, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
+        let gre_rows = engine
+            .lock()
+            .unwrap()
+            .backend()
+            .list_generic("interface/gre");
         assert_eq!(
             gre_rows[0].get("remote-address").map(String::as_str),
             Some("192.168.200.254")
@@ -7936,9 +8286,20 @@ mod tests {
         ipip_add.add_u32(SYS_CMD, STD_ADD);
         ipip_add.add_u32(0x10001, 21);
         ipip_add.add_string(0x10006, "ipip-tunnel1");
-        ipip_add.add_msg(0x07E3, make_v4_addr_msg(Ipv4Addr::new(192, 168, 200, 254), None));
-        assert!(dispatch_message(&mut session, &ipip_add, &engine)[0].get_u32(SYS_ERRNO).is_none());
-        let ipip_rows = engine.lock().unwrap().backend().list_generic("interface/ipip");
+        ipip_add.add_msg(
+            0x07E3,
+            make_v4_addr_msg(Ipv4Addr::new(192, 168, 200, 254), None),
+        );
+        assert!(
+            dispatch_message(&mut session, &ipip_add, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
+        let ipip_rows = engine
+            .lock()
+            .unwrap()
+            .backend()
+            .list_generic("interface/ipip");
         assert_eq!(
             ipip_rows[0].get("remote-address").map(String::as_str),
             Some("192.168.200.254")
@@ -7986,7 +8347,9 @@ mod tests {
         peer_add.add_u32(0x0D, prefix_to_mask_le(32));
         peer_add.add_u32(0x30, 1); // default profile
         peer_add.add_u32(0x04, 8); // IKE2
-        let peer_rep = dispatch_message(&mut session, &peer_add, &engine).pop().unwrap();
+        let peer_rep = dispatch_message(&mut session, &peer_add, &engine)
+            .pop()
+            .unwrap();
         assert!(peer_rep.get_u32(SYS_ERRNO).is_none());
         let peer_id = peer_rep.get_u32(STD_ID).expect("peer id");
 
@@ -7997,7 +8360,9 @@ mod tests {
         id_add.add_u32(0x02, peer_id);
         id_add.add_u32(0x01, 1); // pre-shared-key
         id_add.add_string(0x07, "SuperSecretIKEv2Key123!");
-        let id_rep = dispatch_message(&mut session, &id_add, &engine).pop().unwrap();
+        let id_rep = dispatch_message(&mut session, &id_add, &engine)
+            .pop()
+            .unwrap();
         assert!(id_rep.get_u32(SYS_ERRNO).is_none());
 
         // 4. Add IPsec Policy [85, 1] referencing site-b, tunnel=yes, 10.10.0.0/24 -> 10.20.0.0/24
@@ -8011,7 +8376,9 @@ mod tests {
         pol_add.add_u32(0x04, ipv4_to_le_u32(Ipv4Addr::new(10, 20, 0, 0)));
         pol_add.add_u32(0x05, prefix_to_mask_le(24));
         pol_add.add_u32(0x0F, 1); // default proposal
-        let pol_rep = dispatch_message(&mut session, &pol_add, &engine).pop().unwrap();
+        let pol_rep = dispatch_message(&mut session, &pol_add, &engine)
+            .pop()
+            .unwrap();
         assert!(
             pol_rep.get_u32(SYS_ERRNO).is_none(),
             "policy add failed: {:?}",
@@ -8028,20 +8395,32 @@ mod tests {
             .collect();
         assert_eq!(pols.len(), 1);
         assert_eq!(pols[0].get("peer").map(String::as_str), Some("site-b"));
-        assert_eq!(pols[0].get("src-address").map(String::as_str), Some("10.10.0.0/24"));
-        assert_eq!(pols[0].get("dst-address").map(String::as_str), Some("10.20.0.0/24"));
+        assert_eq!(
+            pols[0].get("src-address").map(String::as_str),
+            Some("10.10.0.0/24")
+        );
+        assert_eq!(
+            pols[0].get("dst-address").map(String::as_str),
+            Some("10.20.0.0/24")
+        );
 
         // 5. Settings [85,12] & Statistics [85,8] singleton queries succeed
         let mut st_req = M2Message::new();
         st_req.add_u32_array(SYS_TO, vec![85, 8]);
         st_req.add_u32(SYS_CMD, STD_ITEM_GET);
-        let st_rep = dispatch_message(&mut session, &st_req, &engine).pop().unwrap();
+        let st_rep = dispatch_message(&mut session, &st_req, &engine)
+            .pop()
+            .unwrap();
         assert!(st_rep.get_u32(0x01).is_some());
 
         let mut cfg_set = M2Message::new();
         cfg_set.add_u32_array(SYS_TO, vec![85, 12]);
         cfg_set.add_u32(SYS_CMD, STD_ITEM_SET);
         cfg_set.add_bool(0x01, true);
-        assert!(dispatch_message(&mut session, &cfg_set, &engine)[0].get_u32(SYS_ERRNO).is_none());
+        assert!(
+            dispatch_message(&mut session, &cfg_set, &engine)[0]
+                .get_u32(SYS_ERRNO)
+                .is_none()
+        );
     }
 }

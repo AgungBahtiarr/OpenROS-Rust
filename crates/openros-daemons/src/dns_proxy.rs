@@ -248,7 +248,10 @@ pub fn parse_adlist_text(text: &str) -> BTreeSet<String> {
         }
         let toks: Vec<&str> = stripped.split_whitespace().collect();
         let dom = if toks.len() >= 2
-            && (toks[0] == "0.0.0.0" || toks[0] == "127.0.0.1" || toks[0] == "::" || toks[0] == "::1")
+            && (toks[0] == "0.0.0.0"
+                || toks[0] == "127.0.0.1"
+                || toks[0] == "::"
+                || toks[0] == "::1")
         {
             toks[1]
         } else {

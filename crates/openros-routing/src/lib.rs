@@ -223,8 +223,8 @@ fn escape_bird_string(raw: &str) -> String {
 fn validate_cidr(cidr: &str) -> Result<(IpAddr, u8), String> {
     let trimmed = cidr.trim();
     if let Some((ip_s, plen_s)) = trimmed.split_once('/') {
-        let ip = IpAddr::from_str(ip_s.trim())
-            .map_err(|_| format!("invalid prefix IP '{trimmed}'"))?;
+        let ip =
+            IpAddr::from_str(ip_s.trim()).map_err(|_| format!("invalid prefix IP '{trimmed}'"))?;
         let plen: u8 = plen_s
             .trim()
             .parse()
@@ -238,8 +238,7 @@ fn validate_cidr(cidr: &str) -> Result<(IpAddr, u8), String> {
         }
         Ok((ip, plen))
     } else {
-        let ip =
-            IpAddr::from_str(trimmed).map_err(|_| format!("invalid prefix '{trimmed}'"))?;
+        let ip = IpAddr::from_str(trimmed).map_err(|_| format!("invalid prefix '{trimmed}'"))?;
         let plen = match ip {
             IpAddr::V4(_) => 32,
             IpAddr::V6(_) => 128,
@@ -360,69 +359,66 @@ pub fn render_bird_config(
         }
     }
 
-    let emit_filter = |out: &mut String,
-                       fname: &str,
-                       chain: &str,
-                       local_as: u32|
-     -> Result<(), String> {
-        out.push_str(&format!("filter {fname} {{\n"));
-        let mut has_rules = false;
-        for r in cfg
-            .filters
-            .iter()
-            .filter(|r| !r.disabled && r.chain == chain)
-        {
-            has_rules = true;
-            let (ip, plen) = validate_cidr(&r.prefix)?;
-            let is_v6 = matches!(ip, IpAddr::V6(_));
-            let net_type = if is_v6 { "NET_IP6" } else { "NET_IP4" };
-            let act = match r.action.as_str() {
-                "accept" => "accept",
-                "reject" => "reject",
-                other => return Err(format!("invalid routing filter action '{other}'")),
-            };
-            out.push_str(&format!(
-                "    if (net.type = {net_type} && net ~ [ {ip}/{plen}+ ]) then {{\n"
-            ));
-            if let Some(lp) = r.local_pref {
-                out.push_str(&format!("        bgp_local_pref = {lp};\n"));
-            }
-            if let Some(med) = r.med {
-                out.push_str(&format!("        bgp_med = {med};\n"));
-            }
-            // [S-02] Always prepend the router's own local AS (never bgp_path.first,
-            // which is AS 0 for locally originated routes or a peer's AS for transit routes).
-            if let Some(prep) = r.as_path_prepend
-                && local_as > 0
+    let emit_filter =
+        |out: &mut String, fname: &str, chain: &str, local_as: u32| -> Result<(), String> {
+            out.push_str(&format!("filter {fname} {{\n"));
+            let mut has_rules = false;
+            for r in cfg
+                .filters
+                .iter()
+                .filter(|r| !r.disabled && r.chain == chain)
             {
-                for _ in 0..prep.min(10) {
-                    out.push_str(&format!("        bgp_path.prepend({local_as});\n"));
+                has_rules = true;
+                let (ip, plen) = validate_cidr(&r.prefix)?;
+                let is_v6 = matches!(ip, IpAddr::V6(_));
+                let net_type = if is_v6 { "NET_IP6" } else { "NET_IP4" };
+                let act = match r.action.as_str() {
+                    "accept" => "accept",
+                    "reject" => "reject",
+                    other => return Err(format!("invalid routing filter action '{other}'")),
+                };
+                out.push_str(&format!(
+                    "    if (net.type = {net_type} && net ~ [ {ip}/{plen}+ ]) then {{\n"
+                ));
+                if let Some(lp) = r.local_pref {
+                    out.push_str(&format!("        bgp_local_pref = {lp};\n"));
+                }
+                if let Some(med) = r.med {
+                    out.push_str(&format!("        bgp_med = {med};\n"));
+                }
+                // [S-02] Always prepend the router's own local AS (never bgp_path.first,
+                // which is AS 0 for locally originated routes or a peer's AS for transit routes).
+                if let Some(prep) = r.as_path_prepend
+                    && local_as > 0
+                {
+                    for _ in 0..prep.min(10) {
+                        out.push_str(&format!("        bgp_path.prepend({local_as});\n"));
+                    }
+                }
+                if let Some(comm) = &r.community
+                    && let Some((a, b)) = comm.trim().split_once(':')
+                    && let (Ok(ca), Ok(cb)) = (a.trim().parse::<u32>(), b.trim().parse::<u32>())
+                {
+                    out.push_str(&format!("        bgp_community.add(({ca}, {cb}));\n"));
+                }
+                // [E-14] Preserve explicit `else { accept|reject }` branch from RouterOS rule syntax
+                if let Some(else_act) = extract_rule_else_action(&r.rule) {
+                    out.push_str(&format!(
+                        "        {act};\n    }} else {{\n        {else_act};\n    }}\n"
+                    ));
+                } else {
+                    out.push_str(&format!("        {act};\n    }}\n"));
                 }
             }
-            if let Some(comm) = &r.community
-                && let Some((a, b)) = comm.trim().split_once(':')
-                && let (Ok(ca), Ok(cb)) = (a.trim().parse::<u32>(), b.trim().parse::<u32>())
-            {
-                out.push_str(&format!("        bgp_community.add(({ca}, {cb}));\n"));
-            }
-            // [E-14] Preserve explicit `else { accept|reject }` branch from RouterOS rule syntax
-            if let Some(else_act) = extract_rule_else_action(&r.rule) {
-                out.push_str(&format!(
-                    "        {act};\n    }} else {{\n        {else_act};\n    }}\n"
-                ));
+            if !has_rules {
+                out.push_str("    # Referenced chain has no rules — explicit deny-all\n");
+                out.push_str("    reject;\n");
             } else {
-                out.push_str(&format!("        {act};\n    }}\n"));
+                out.push_str("    reject;\n");
             }
-        }
-        if !has_rules {
-            out.push_str("    # Referenced chain has no rules — explicit deny-all\n");
-            out.push_str("    reject;\n");
-        } else {
-            out.push_str("    reject;\n");
-        }
-        out.push_str("}\n\n");
-        Ok(())
-    };
+            out.push_str("}\n\n");
+            Ok(())
+        };
 
     // Emit BIRD 3 filter blocks (non-existent referenced chain => explicit reject;)
     for chain in &chains {
@@ -523,7 +519,9 @@ pub fn render_bird_config(
             };
             out.push_str(&format!("        export filter {fname};\n"));
         } else if b.redistribute_static || b.redistribute_connected {
-            out.push_str("        export where source ~ [ RTS_STATIC, RTS_DEVICE, RTS_INHERIT, RTS_BGP ];\n");
+            out.push_str(
+                "        export where source ~ [ RTS_STATIC, RTS_DEVICE, RTS_INHERIT, RTS_BGP ];\n",
+            );
         } else {
             out.push_str("        export none;\n");
         }
@@ -840,7 +838,11 @@ pub fn routing_config_from_tables(
                     || r.get("nexthop-choice").map(String::as_str) == Some("force-self"),
                 route_reflector_client: is_yes(r, "route-reflector-client")
                     || is_yes(r, "rr-client"),
-                password: r.get("tcp-md5-key").or_else(|| r.get("password")).cloned().unwrap_or_default(),
+                password: r
+                    .get("tcp-md5-key")
+                    .or_else(|| r.get("password"))
+                    .cloned()
+                    .unwrap_or_default(),
                 use_bfd: is_yes(r, "use-bfd") || tmpl.is_some_and(|t| is_yes(t, "use-bfd")),
                 redistribute_static: is_yes(r, "redistribute-static")
                     || r.get("output-redistribute")
@@ -1025,9 +1027,7 @@ pub fn routing_config_from_tables(
                 if is_yes(li, "disabled") {
                     continue;
                 }
-                if let Some(name) = li
-                    .get("interface")
-                    .filter(|s| !s.is_empty() && *s != "all")
+                if let Some(name) = li.get("interface").filter(|s| !s.is_empty() && *s != "all")
                     && !ifaces.contains(name)
                 {
                     ifaces.push(name.clone());
@@ -1041,10 +1041,7 @@ pub fn routing_config_from_tables(
                 .cloned()
                 .unwrap_or_else(|| "10.255.0.1".into()),
             interfaces: ifaces,
-            transport_address: row
-                .get("transport-addresses")
-                .cloned()
-                .unwrap_or_default(),
+            transport_address: row.get("transport-addresses").cloned().unwrap_or_default(),
             disabled: is_yes(row, "disabled"),
         });
     }
@@ -1561,7 +1558,10 @@ pub fn live_frr_status() -> FrrStatus {
             }
             let parts: Vec<&str> = t.split_whitespace().collect();
             let mut m = BTreeMap::new();
-            m.insert("in-label".into(), parts.first().copied().unwrap_or("").into());
+            m.insert(
+                "in-label".into(),
+                parts.first().copied().unwrap_or("").into(),
+            );
             let mut nh = String::new();
             let mut dev = String::new();
             let mut out_label = String::new();
@@ -1709,7 +1709,9 @@ mod tests {
         assert!(bird.contains("bgp_med = 50;"));
         assert!(bird.contains("bgp_community.add((65001, 100));"));
         // Referenced non-existent chain must explicitly reject all
-        assert!(bird.contains("filter oros_chain_missing_out {\n    # Referenced chain has no rules"));
+        assert!(
+            bird.contains("filter oros_chain_missing_out {\n    # Referenced chain has no rules")
+        );
         assert!(bird.contains("protocol rpki rpki_1"));
 
         // If real BIRD 3 binary is installed on the test host, validate syntax with `bird -p`!
@@ -1718,7 +1720,10 @@ mod tests {
             std::fs::write(&tmp, &bird).unwrap();
             let check = validate_bird_config_file(&tmp);
             let _ = std::fs::remove_file(&tmp);
-            assert!(check.is_ok(), "bird -p rejected generated config: {check:?}\n{bird}");
+            assert!(
+                check.is_ok(),
+                "bird -p rejected generated config: {check:?}\n{bird}"
+            );
         }
 
         // FRR owns OSPF + BFD + MPLS LDP (no router bgp collision!)

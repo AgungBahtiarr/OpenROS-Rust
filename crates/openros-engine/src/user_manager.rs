@@ -277,11 +277,14 @@ pub fn render_freeradius_users(
                 continue;
             }
             let lid = parse_u32_field(pl, "limitation-id", 0);
-            let lname = pl.get("limitation").map(String::as_str).unwrap_or("").trim();
+            let lname = pl
+                .get("limitation")
+                .map(String::as_str)
+                .unwrap_or("")
+                .trim();
             if let Some(lim) = limitations.iter().enumerate().find_map(|(li, l)| {
                 let id_ok = lid > 0 && row_numeric_id(l, li) == lid;
-                let name_ok =
-                    !lname.is_empty() && l.get("name").map(String::as_str) == Some(lname);
+                let name_ok = !lname.is_empty() && l.get("name").map(String::as_str) == Some(lname);
                 (id_ok || name_ok).then_some(l)
             }) {
                 let key = lim.get("name").cloned().unwrap_or_default();

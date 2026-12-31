@@ -417,7 +417,10 @@ impl ScriptVm {
         if let Some((menu_part, filter_part)) = trimmed.split_once(" find") {
             let out = engine.execute(&format!("{} print", menu_part.trim()), actor)?;
             let filter = filter_part.trim();
-            let filter = filter.strip_prefix("where").map(str::trim).unwrap_or(filter);
+            let filter = filter
+                .strip_prefix("where")
+                .map(str::trim)
+                .unwrap_or(filter);
             enum Op {
                 Eq,
                 Ne,
@@ -436,7 +439,11 @@ impl ScriptVm {
                         preds.push((k.to_string(), Op::NotRegex, v.trim_matches('"').to_string()));
                     } else if let Some((k, v)) = tok.split_once('~') {
                         if let Some(nk) = k.strip_prefix('!') {
-                            preds.push((nk.to_string(), Op::NotRegex, v.trim_matches('"').to_string()));
+                            preds.push((
+                                nk.to_string(),
+                                Op::NotRegex,
+                                v.trim_matches('"').to_string(),
+                            ));
                         } else {
                             preds.push((k.to_string(), Op::Regex, v.trim_matches('"').to_string()));
                         }
@@ -694,32 +701,27 @@ pub fn execute_cli_line<B: SystemBackend>(
     // 3. `/system script run <name|index>` (works from root or from `/system/script` context)
     let normalized = trimmed.replace('/', " ");
     let parts: Vec<&str> = normalized.split_whitespace().collect();
-    let script_target = if parts.len() >= 4
-        && parts[0] == "system"
-        && parts[1] == "script"
-        && parts[2] == "run"
-    {
-        Some(parts[3].trim_matches('"'))
-    } else if session_ctx.as_slice() == ["system", "script"]
-        && parts.len() >= 2
-        && parts[0] == "run"
-    {
-        Some(parts[1].trim_matches('"'))
-    } else {
-        None
-    };
+    let script_target =
+        if parts.len() >= 4 && parts[0] == "system" && parts[1] == "script" && parts[2] == "run" {
+            Some(parts[3].trim_matches('"'))
+        } else if session_ctx.as_slice() == ["system", "script"]
+            && parts.len() >= 2
+            && parts[0] == "run"
+        {
+            Some(parts[1].trim_matches('"'))
+        } else {
+            None
+        };
 
     if let Some(target) = script_target {
         let scripts = engine.backend().list_generic("system/script");
         let found = if let Ok(idx) = target.parse::<usize>() {
             scripts.get(idx).cloned()
         } else {
-            scripts
-                .into_iter()
-                .find(|s| {
-                    s.get("name").map(String::as_str) == Some(target)
-                        || s.get(".id").map(String::as_str) == Some(target)
-                })
+            scripts.into_iter().find(|s| {
+                s.get("name").map(String::as_str) == Some(target)
+                    || s.get(".id").map(String::as_str) == Some(target)
+            })
         };
         let Some(rec) = found else {
             return Err(format!("no such script '{target}'"));
@@ -1086,14 +1088,20 @@ mod tests {
         let mut vm = ScriptVm::new();
         let mut ctx = Vec::new();
 
-        let out = execute_cli_line(&mut vm, &mut engine, &mut ctx, ":put (2 + 3 * 4)", "admin")
-            .unwrap();
+        let out =
+            execute_cli_line(&mut vm, &mut engine, &mut ctx, ":put (2 + 3 * 4)", "admin").unwrap();
         assert_eq!(out.text.trim(), "14");
 
-        execute_cli_line(&mut vm, &mut engine, &mut ctx, ":log info \"hello-log\"", "admin")
-            .unwrap();
-        let log_out = execute_cli_line(&mut vm, &mut engine, &mut ctx, "/log print", "admin")
-            .unwrap();
+        execute_cli_line(
+            &mut vm,
+            &mut engine,
+            &mut ctx,
+            ":log info \"hello-log\"",
+            "admin",
+        )
+        .unwrap();
+        let log_out =
+            execute_cli_line(&mut vm, &mut engine, &mut ctx, "/log print", "admin").unwrap();
         assert!(log_out.text.contains("hello-log"));
 
         execute_cli_line(

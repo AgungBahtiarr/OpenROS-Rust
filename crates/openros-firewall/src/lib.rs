@@ -279,9 +279,7 @@ pub fn validate_firewall_params(params: &BTreeMap<String, String>) -> Result<(),
             continue;
         }
         if !ALLOWED.contains(&k.as_str()) {
-            return Err(format!(
-                "unsupported or unknown firewall parameter '{k}'"
-            ));
+            return Err(format!("unsupported or unknown firewall parameter '{k}'"));
         }
     }
     Ok(())
@@ -396,7 +394,11 @@ fn compile_rule_expr(
         let op = if neg { "!= " } else { "" };
         terms.push(format!("ct mark {op}0x{:08x}", mark_hash_u32(val)));
     }
-    if let Some(pm) = rule.params.get("packet-mark").or_else(|| rule.params.get("routing-mark")) {
+    if let Some(pm) = rule
+        .params
+        .get("packet-mark")
+        .or_else(|| rule.params.get("routing-mark"))
+    {
         let (neg, val) = split_negation(pm);
         let op = if neg { "!= " } else { "" };
         terms.push(format!("meta mark {op}0x{:08x}", mark_hash_u32(val)));
@@ -851,15 +853,29 @@ pub fn render_nftables(state: &StateSnapshot) -> Result<String, String> {
             }
         }
         for (sid, elems) in &sets6 {
-            out.push_str(&format!("  set {sid} {{\n    type ipv6_addr\n    flags interval\n"));
+            out.push_str(&format!(
+                "  set {sid} {{\n    type ipv6_addr\n    flags interval\n"
+            ));
             if !elems.is_empty() {
                 out.push_str(&format!("    elements = {{ {} }}\n", elems.join(", ")));
             }
             out.push_str("  }\n");
         }
         let v6_chains: &[(&str, &str, &str, &str, i32)] = &[
-            ("ipv6/firewall/raw", "prerouting", "raw_prerouting", "filter", -300),
-            ("ipv6/firewall/mangle", "prerouting", "mangle_prerouting", "filter", -150),
+            (
+                "ipv6/firewall/raw",
+                "prerouting",
+                "raw_prerouting",
+                "filter",
+                -300,
+            ),
+            (
+                "ipv6/firewall/mangle",
+                "prerouting",
+                "mangle_prerouting",
+                "filter",
+                -150,
+            ),
             ("ipv6/firewall/filter", "input", "input", "filter", 0),
             ("ipv6/firewall/filter", "forward", "forward", "filter", 0),
             ("ipv6/firewall/filter", "output", "output", "filter", 0),
@@ -968,17 +984,27 @@ pub fn render_nftables(state: &StateSnapshot) -> Result<String, String> {
                     }
                     if let Some(sp) = r.get("src-port").filter(|s| !s.is_empty()) {
                         let Some(proto) = pp else {
-                            return Err("IPv6 src-port requires protocol=tcp or protocol=udp".into());
+                            return Err(
+                                "IPv6 src-port requires protocol=tcp or protocol=udp".into()
+                            );
                         };
                         let (neg, pe) = format_ports(sp)?;
-                        terms.push(format!("{proto} sport {}{pe}", if neg { "!= " } else { "" }));
+                        terms.push(format!(
+                            "{proto} sport {}{pe}",
+                            if neg { "!= " } else { "" }
+                        ));
                     }
                     if let Some(dp) = r.get("dst-port").filter(|s| !s.is_empty()) {
                         let Some(proto) = pp else {
-                            return Err("IPv6 dst-port requires protocol=tcp or protocol=udp".into());
+                            return Err(
+                                "IPv6 dst-port requires protocol=tcp or protocol=udp".into()
+                            );
                         };
                         let (neg, pe) = format_ports(dp)?;
-                        terms.push(format!("{proto} dport {}{pe}", if neg { "!= " } else { "" }));
+                        terms.push(format!(
+                            "{proto} dport {}{pe}",
+                            if neg { "!= " } else { "" }
+                        ));
                     }
                     if matches!(r.get("log").map(String::as_str), Some("yes" | "true")) {
                         let prefix = r
@@ -1025,7 +1051,11 @@ pub fn render_nftables(state: &StateSnapshot) -> Result<String, String> {
     if has_br_fw {
         out.push_str("\ntable bridge openros_bridge\ndelete table bridge openros_bridge\n");
         out.push_str("table bridge openros_bridge {\n");
-        for &(ch, hook) in &[("input", "input"), ("forward", "forward"), ("output", "output")] {
+        for &(ch, hook) in &[
+            ("input", "input"),
+            ("forward", "forward"),
+            ("output", "output"),
+        ] {
             out.push_str(&format!(
                 "  chain {ch} {{\n    type filter hook {hook} priority -200; policy accept;\n"
             ));
@@ -1126,7 +1156,10 @@ pub fn render_nftables(state: &StateSnapshot) -> Result<String, String> {
         out.push_str("  }\n");
         out.push_str("  set hs_blocked {\n    type ipv4_addr\n    flags interval\n");
         if !blocked_ips.is_empty() {
-            out.push_str(&format!("    elements = {{ {} }}\n", blocked_ips.join(", ")));
+            out.push_str(&format!(
+                "    elements = {{ {} }}\n",
+                blocked_ips.join(", ")
+            ));
         }
         out.push_str("  }\n");
 
@@ -1477,14 +1510,26 @@ mod tests {
         nm_src.insert("src-address".into(), "10.0.0.0/24".into());
         nm_src.insert("to-addresses".into(), "198.51.100.0/24".into());
         backend
-            .add_firewall_rule("nat", "srcnat".into(), "netmap".into(), nm_src, String::new())
+            .add_firewall_rule(
+                "nat",
+                "srcnat".into(),
+                "netmap".into(),
+                nm_src,
+                String::new(),
+            )
             .unwrap();
 
         let mut nm_dst = BTreeMap::new();
         nm_dst.insert("dst-address".into(), "198.51.100.0/24".into());
         nm_dst.insert("to-addresses".into(), "10.0.0.0/24".into());
         backend
-            .add_firewall_rule("nat", "dstnat".into(), "netmap".into(), nm_dst, String::new())
+            .add_firewall_rule(
+                "nat",
+                "dstnat".into(),
+                "netmap".into(),
+                nm_dst,
+                String::new(),
+            )
             .unwrap();
 
         let mut same = BTreeMap::new();
@@ -1508,8 +1553,12 @@ mod tests {
             .unwrap();
 
         let script = render_nftables(&backend.snapshot()).unwrap();
-        assert!(script.contains("snat ip prefix to ip saddr map { 10.0.0.0/24 : 198.51.100.0/24 }"));
-        assert!(script.contains("dnat ip prefix to ip daddr map { 198.51.100.0/24 : 10.0.0.0/24 }"));
+        assert!(
+            script.contains("snat ip prefix to ip saddr map { 10.0.0.0/24 : 198.51.100.0/24 }")
+        );
+        assert!(
+            script.contains("dnat ip prefix to ip daddr map { 198.51.100.0/24 : 10.0.0.0/24 }")
+        );
         assert!(script.contains("snat to 203.0.113.1-203.0.113.14 persistent"));
         assert!(script.contains("masquerade to :10000-60000"));
     }

@@ -142,10 +142,7 @@ fn parse_csv_u32(s: &str) -> Vec<u32> {
 }
 
 fn format_csv_u32(arr: &[u32]) -> String {
-    arr.iter()
-        .map(u32::to_string)
-        .collect::<Vec<_>>()
-        .join(",")
+    arr.iter().map(u32::to_string).collect::<Vec<_>>().join(",")
 }
 
 fn band_to_code(s: &str) -> u32 {
@@ -279,7 +276,10 @@ pub(crate) fn encode_cap_interface<B: SystemBackend>(
     if let Some(mac) = r.get("mac-address").and_then(|s| parse_mac(s)) {
         o.add_raw(0x03E9, mac.to_vec());
     } else {
-        o.add_raw(0x03E9, vec![0x02, 0xCA, 0x95, 0x00, 0x00, (idx as u8).wrapping_add(1)]);
+        o.add_raw(
+            0x03E9,
+            vec![0x02, 0xCA, 0x95, 0x00, 0x00, (idx as u8).wrapping_add(1)],
+        );
     }
     if let Some(rmac) = r.get("radio-mac").and_then(|s| parse_mac(s)) {
         o.add_raw(0x4005, rmac.to_vec());
@@ -287,7 +287,10 @@ pub(crate) fn encode_cap_interface<B: SystemBackend>(
     if let Some(rn) = r.get("radio-name").filter(|s| !s.is_empty()) {
         o.add_string(0x4006, rn);
     }
-    let master = r.get("master-interface").map(String::as_str).unwrap_or("none");
+    let master = r
+        .get("master-interface")
+        .map(String::as_str)
+        .unwrap_or("none");
     if master == "none" || master.is_empty() {
         o.add_u32(0x4004, u32::MAX);
     } else if let Some((mi, mr)) = cap_ifs
@@ -318,7 +321,10 @@ pub(crate) fn encode_cap_interface<B: SystemBackend>(
     if let Some(c) = r.get("configuration.country") {
         o.add_u32(0x1012, country_name_to_id(c));
     }
-    if let Some(ms) = r.get("configuration.max-station-count").and_then(|s| s.parse().ok()) {
+    if let Some(ms) = r
+        .get("configuration.max-station-count")
+        .and_then(|s| s.parse().ok())
+    {
         o.add_u32(0x1006, ms);
     }
 
@@ -363,9 +369,15 @@ pub(crate) fn encode_cap_interface<B: SystemBackend>(
         o.add_bool(0x8005, parse_yes(r, "datapath.local-forwarding", false));
     }
     if r.contains_key("datapath.client-to-client-forwarding") {
-        o.add_bool(0x8004, parse_yes(r, "datapath.client-to-client-forwarding", true));
+        o.add_bool(
+            0x8004,
+            parse_yes(r, "datapath.client-to-client-forwarding", true),
+        );
     }
-    if let Some(vid) = r.get("datapath.vlan-id").and_then(|s| s.parse::<u32>().ok()) {
+    if let Some(vid) = r
+        .get("datapath.vlan-id")
+        .and_then(|s| s.parse::<u32>().ok())
+    {
         o.add_u32(0x8007, vid);
     }
 
@@ -382,7 +394,10 @@ pub(crate) fn encode_cap_interface<B: SystemBackend>(
     // Status tab
     let state_str = if disabled {
         "disabled"
-    } else if r.get("radio-mac").is_some_and(|s| !s.is_empty() && s != "00:00:00:00:00:00") {
+    } else if r
+        .get("radio-mac")
+        .is_some_and(|s| !s.is_empty() && s != "00:00:00:00:00:00")
+    {
         "running-ap"
     } else {
         "waiting-for-cap"
@@ -634,10 +649,17 @@ pub(crate) fn handle_manager<B: SystemBackend>(
             rep.add_u32(0x02, 0); // auto cert
             rep.add_u32(0x04, u32::MAX); // none CA cert
             rep.add_bool(0x03, parse_yes(&row, "require-peer-certificate", false));
-            rep.add_string(0x07, row.get("package-path").map(String::as_str).unwrap_or(""));
+            rep.add_string(
+                0x07,
+                row.get("package-path").map(String::as_str).unwrap_or(""),
+            );
             rep.add_u32(
                 0x08,
-                upg_to_code(row.get("upgrade-policy").map(String::as_str).unwrap_or("none")),
+                upg_to_code(
+                    row.get("upgrade-policy")
+                        .map(String::as_str)
+                        .unwrap_or("none"),
+                ),
             );
             rep
         }
@@ -747,11 +769,21 @@ pub(crate) fn handle_manager_interfaces<B: SystemBackend>(
             row.insert("interface".into(), if_name);
             row.insert(
                 "forbid".into(),
-                if msg.get_bool(0x02).unwrap_or(false) { "yes" } else { "no" }.into(),
+                if msg.get_bool(0x02).unwrap_or(false) {
+                    "yes"
+                } else {
+                    "no"
+                }
+                .into(),
             );
             row.insert(
                 "disabled".into(),
-                if msg.get_bool(STD_DISABLED).unwrap_or(false) { "yes" } else { "no" }.into(),
+                if msg.get_bool(STD_DISABLED).unwrap_or(false) {
+                    "yes"
+                } else {
+                    "no"
+                }
+                .into(),
             );
             if let Some(c) = msg.get_text(STD_COMMENT) {
                 row.insert("comment".into(), c);
@@ -970,7 +1002,11 @@ pub(crate) fn handle_provisioning<B: SystemBackend>(
                     }
                     o.add_u32(
                         0x500A,
-                        act_to_code(r.get("action").map(String::as_str).unwrap_or("create-dynamic-enabled")),
+                        act_to_code(
+                            r.get("action")
+                                .map(String::as_str)
+                                .unwrap_or("create-dynamic-enabled"),
+                        ),
                     );
                     if let Some(mc) = r.get("master-configuration")
                         && let Some(cid) = lookup_id_by_name(&cfgs, mc)
@@ -1127,7 +1163,10 @@ pub(crate) fn handle_configurations<B: SystemBackend>(
                 .map(|(i, r)| {
                     let mut o = M2Message::new();
                     o.add_u32(STD_ID, row_id(r, i));
-                    o.add_string(STD_NAME, r.get("name").map(String::as_str).unwrap_or("cfg1"));
+                    o.add_string(
+                        STD_NAME,
+                        r.get("name").map(String::as_str).unwrap_or("cfg1"),
+                    );
                     o.add_u32(0x1003, 0); // mode=ap
                     if let Some(s) = r.get("ssid").filter(|s| !s.is_empty()) {
                         o.add_string(0x1004, s);
@@ -1297,7 +1336,10 @@ pub(crate) fn handle_channels<B: SystemBackend>(
                 .map(|(i, r)| {
                     let mut o = M2Message::new();
                     o.add_u32(STD_ID, row_id(r, i));
-                    o.add_string(STD_NAME, r.get("name").map(String::as_str).unwrap_or("channel1"));
+                    o.add_string(
+                        STD_NAME,
+                        r.get("name").map(String::as_str).unwrap_or("channel1"),
+                    );
                     if let Some(f) = r.get("frequency").filter(|s| !s.is_empty()) {
                         let v = parse_csv_u32(f);
                         if !v.is_empty() {
@@ -1374,7 +1416,10 @@ pub(crate) fn handle_channels<B: SystemBackend>(
                 row.insert("reselect-interval".into(), v.to_string());
             }
             if let Some(v) = msg.get_bool(0x6007) {
-                row.insert("skip-dfs-channels".into(), if v { "yes" } else { "no" }.into());
+                row.insert(
+                    "skip-dfs-channels".into(),
+                    if v { "yes" } else { "no" }.into(),
+                );
             }
             if let Some(c) = msg.get_text(STD_COMMENT) {
                 row.insert("comment".into(), c);
@@ -1450,7 +1495,10 @@ pub(crate) fn handle_datapaths<B: SystemBackend>(
                 .map(|(i, r)| {
                     let mut o = M2Message::new();
                     o.add_u32(STD_ID, row_id(r, i));
-                    o.add_string(STD_NAME, r.get("name").map(String::as_str).unwrap_or("datapath1"));
+                    o.add_string(
+                        STD_NAME,
+                        r.get("name").map(String::as_str).unwrap_or("datapath1"),
+                    );
                     if let Some(m) = r.get("mtu").and_then(|s| s.parse().ok()) {
                         o.add_u32(0x10064, m);
                     }
@@ -1526,7 +1574,10 @@ pub(crate) fn handle_datapaths<B: SystemBackend>(
                 row.insert("bridge-horizon".into(), v.to_string());
             }
             if let Some(v) = msg.get_bool(0x8005) {
-                row.insert("local-forwarding".into(), if v { "yes" } else { "no" }.into());
+                row.insert(
+                    "local-forwarding".into(),
+                    if v { "yes" } else { "no" }.into(),
+                );
             }
             if let Some(v) = msg.get_bool(0x8004) {
                 row.insert(
@@ -1600,8 +1651,14 @@ pub(crate) fn handle_security<B: SystemBackend>(
                 .map(|(i, r)| {
                     let mut o = M2Message::new();
                     o.add_u32(STD_ID, row_id(r, i));
-                    o.add_string(STD_NAME, r.get("name").map(String::as_str).unwrap_or("security1"));
-                    if let Some(v) = r.get("authentication-types-mask").and_then(|s| s.parse().ok()) {
+                    o.add_string(
+                        STD_NAME,
+                        r.get("name").map(String::as_str).unwrap_or("security1"),
+                    );
+                    if let Some(v) = r
+                        .get("authentication-types-mask")
+                        .and_then(|s| s.parse().ok())
+                    {
                         o.add_u32(0x2001, v);
                     }
                     if let Some(v) = r.get("encryption-mask").and_then(|s| s.parse().ok()) {
@@ -1652,17 +1709,29 @@ pub(crate) fn handle_security<B: SystemBackend>(
             if let Some(v) = msg.get_u32(0x2001) {
                 row.insert("authentication-types-mask".into(), v.to_string());
                 let mut labels = Vec::new();
-                if (v & 1) != 0 { labels.push("wpa-psk"); }
-                if (v & 2) != 0 { labels.push("wpa2-psk"); }
-                if (v & 4) != 0 { labels.push("wpa-eap"); }
-                if (v & 8) != 0 { labels.push("wpa2-eap"); }
+                if (v & 1) != 0 {
+                    labels.push("wpa-psk");
+                }
+                if (v & 2) != 0 {
+                    labels.push("wpa2-psk");
+                }
+                if (v & 4) != 0 {
+                    labels.push("wpa-eap");
+                }
+                if (v & 8) != 0 {
+                    labels.push("wpa2-eap");
+                }
                 row.insert("authentication-types".into(), labels.join(","));
             }
             if let Some(v) = msg.get_u32(0x2002) {
                 row.insert("encryption-mask".into(), v.to_string());
                 let mut labels = Vec::new();
-                if (v & 1) != 0 { labels.push("aes-ccm"); }
-                if (v & 2) != 0 { labels.push("tkip"); }
+                if (v & 1) != 0 {
+                    labels.push("aes-ccm");
+                }
+                if (v & 2) != 0 {
+                    labels.push("tkip");
+                }
                 row.insert("encryption".into(), labels.join(","));
             }
             if let Some(v) = msg.get_u32(0x2003) {
@@ -1880,7 +1949,10 @@ pub(crate) fn handle_rates<B: SystemBackend>(
                 .map(|(i, r)| {
                     let mut o = M2Message::new();
                     o.add_u32(STD_ID, row_id(r, i));
-                    o.add_string(STD_NAME, r.get("name").map(String::as_str).unwrap_or("rate1"));
+                    o.add_string(
+                        STD_NAME,
+                        r.get("name").map(String::as_str).unwrap_or("rate1"),
+                    );
                     if let Some(v) = r.get("basic-mask").and_then(|s| s.parse().ok()) {
                         o.add_u32(0xA000, v);
                     }
@@ -1990,7 +2062,8 @@ fn provision_radio_into_cap_ifaces<B: SystemBackend>(
             return false;
         }
         let rm = r.get("radio-mac").map(String::as_str).unwrap_or("");
-        let mac_ok = rm.is_empty() || rm == "00:00:00:00:00:00" || rm.eq_ignore_ascii_case(radio_mac);
+        let mac_ok =
+            rm.is_empty() || rm == "00:00:00:00:00:00" || rm.eq_ignore_ascii_case(radio_mac);
         let id_re = r.get("identity-regexp").map(String::as_str).unwrap_or("");
         let id_ok = id_re.is_empty() || identity.contains(id_re);
         mac_ok && id_ok
@@ -1998,12 +2071,21 @@ fn provision_radio_into_cap_ifaces<B: SystemBackend>(
     let Some(rule) = matched.cloned() else {
         return 0;
     };
-    let action = rule.get("action").map(String::as_str).unwrap_or("create-dynamic-enabled");
+    let action = rule
+        .get("action")
+        .map(String::as_str)
+        .unwrap_or("create-dynamic-enabled");
     if action == "none" {
         return 0;
     }
-    let master_cfg = rule.get("master-configuration").cloned().unwrap_or_default();
-    let prefix = rule.get("name-prefix").cloned().unwrap_or_else(|| "cap".into());
+    let master_cfg = rule
+        .get("master-configuration")
+        .cloned()
+        .unwrap_or_default();
+    let prefix = rule
+        .get("name-prefix")
+        .cloned()
+        .unwrap_or_else(|| "cap".into());
     let idx = existing.len() + 1;
     let if_name = match rule.get("name-format").map(String::as_str) {
         Some("identity") if !identity.is_empty() => format!("{identity}-{idx}"),
@@ -2021,24 +2103,55 @@ fn provision_radio_into_cap_ifaces<B: SystemBackend>(
     }
     row.insert(
         "disabled".into(),
-        if action == "create-disabled" { "yes" } else { "no" }.into(),
+        if action == "create-disabled" {
+            "yes"
+        } else {
+            "no"
+        }
+        .into(),
     );
     row.insert(
         "dynamic".into(),
-        if action == "create-dynamic-enabled" { "yes" } else { "no" }.into(),
+        if action == "create-dynamic-enabled" {
+            "yes"
+        } else {
+            "no"
+        }
+        .into(),
     );
     let mut created = 0usize;
     if engine.add_generic_entry(CM_INTERFACE, row).is_ok() {
         created += 1;
     }
     if let Some(slaves) = rule.get("slave-configurations").filter(|s| !s.is_empty()) {
-        for (si, sc) in slaves.split(',').map(str::trim).filter(|s| !s.is_empty()).enumerate() {
+        for (si, sc) in slaves
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .enumerate()
+        {
             let mut srow = BTreeMap::new();
             srow.insert("name".into(), format!("{if_name}-{}", si + 1));
             srow.insert("master-interface".into(), if_name.clone());
             srow.insert("configuration".into(), sc.to_string());
-            srow.insert("disabled".into(), if action == "create-disabled" { "yes" } else { "no" }.into());
-            srow.insert("dynamic".into(), if action == "create-dynamic-enabled" { "yes" } else { "no" }.into());
+            srow.insert(
+                "disabled".into(),
+                if action == "create-disabled" {
+                    "yes"
+                } else {
+                    "no"
+                }
+                .into(),
+            );
+            srow.insert(
+                "dynamic".into(),
+                if action == "create-dynamic-enabled" {
+                    "yes"
+                } else {
+                    "no"
+                }
+                .into(),
+            );
             if engine.add_generic_entry(CM_INTERFACE, srow).is_ok() {
                 created += 1;
             }
@@ -2191,11 +2304,9 @@ pub(crate) fn handle_registration_table<B: SystemBackend>(
                 .map(|(i, r)| {
                     let mut o = M2Message::new();
                     o.add_u32(STD_ID, (i + 1) as u32);
-                    if let Some((ci, cr)) = cap_ifs
-                        .iter()
-                        .enumerate()
-                        .find(|(_, x)| x.get("name").map(String::as_str) == Some(r.interface.as_str()))
-                    {
+                    if let Some((ci, cr)) = cap_ifs.iter().enumerate().find(|(_, x)| {
+                        x.get("name").map(String::as_str) == Some(r.interface.as_str())
+                    }) {
                         o.add_u32(0x02, cap_iface_obj_id(cr, ci));
                     }
                     o.add_string(0x0D, &r.ssid);
@@ -2316,7 +2427,10 @@ pub(crate) fn handle_wifi_capsman_manager<B: SystemBackend>(
             let mut rep = base_reply(msg);
             rep.add_bool(0x01, parse_yes(&row, "enabled", false));
             rep.add_bool(0x03, parse_yes(&row, "require-peer-certificate", false));
-            rep.add_string(0x07, row.get("package-path").map(String::as_str).unwrap_or(""));
+            rep.add_string(
+                0x07,
+                row.get("package-path").map(String::as_str).unwrap_or(""),
+            );
             rep
         }
         STD_ITEM_SET | STD_SET => {

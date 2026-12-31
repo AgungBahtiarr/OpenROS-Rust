@@ -445,7 +445,9 @@ fn send_flows_to_targets(
             continue;
         }
         let bind_addr = match tgt.src_address {
-            Some(IpAddr::V4(src_v4)) if !src_v4.is_unspecified() => SocketAddr::new(IpAddr::V4(src_v4), 0),
+            Some(IpAddr::V4(src_v4)) if !src_v4.is_unspecified() => {
+                SocketAddr::new(IpAddr::V4(src_v4), 0)
+            }
             _ => SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 0),
         };
         let Ok(sock) = UdpSocket::bind(bind_addr).or_else(|_| UdpSocket::bind("0.0.0.0:0")) else {
@@ -458,9 +460,9 @@ fn send_flows_to_targets(
         for chunk in flows.chunks(MAX_FLOWS_PER_PACKET) {
             let need_tpl = st.last_template_at.is_none()
                 || st.pkts_since_template >= tgt.template_refresh.clamp(1, 20)
-                || st
-                    .last_template_at
-                    .is_some_and(|t| t.elapsed().as_secs() >= u64::from(tgt.template_timeout.clamp(5, 30)));
+                || st.last_template_at.is_some_and(|t| {
+                    t.elapsed().as_secs() >= u64::from(tgt.template_timeout.clamp(5, 30))
+                });
 
             let pkt = match tgt.version {
                 1 | 5 => {
@@ -553,7 +555,10 @@ pub async fn run_traffic_flow_loop(config: Arc<Mutex<TrafficFlowConfig>>) {
 
     loop {
         tick.tick().await;
-        let cfg = config.lock().expect("traffic_flow config mutex poisoned").clone();
+        let cfg = config
+            .lock()
+            .expect("traffic_flow config mutex poisoned")
+            .clone();
         if !cfg.enabled {
             if hook_installed {
                 ensure_conntrack_hook(false);

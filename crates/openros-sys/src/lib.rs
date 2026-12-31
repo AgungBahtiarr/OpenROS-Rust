@@ -630,7 +630,10 @@ pub fn format_epoch_civil(unix_secs: i64, offset_secs: i32) -> (String, String) 
     if m <= 2 {
         y += 1;
     }
-    (format!("{y:04}-{m:02}-{d:02}"), format!("{hh:02}:{mm:02}:{ss:02}"))
+    (
+        format!("{y:04}-{m:02}-{d:02}"),
+        format!("{hh:02}:{mm:02}:{ss:02}"),
+    )
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -722,7 +725,12 @@ pub fn expand_pool_ranges(
 /// Count total usable addresses in a single pool (not counting next-pool).
 pub fn pool_total_count(pool: &IpPoolRecord) -> u32 {
     let mut total: u64 = 0;
-    for part in pool.ranges.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+    for part in pool
+        .ranges
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         if let Ok((s, e)) = linux::parse_pool_range(part) {
             total = total.saturating_add((u32::from(e) as u64) - (u32::from(s) as u64) + 1);
         }
@@ -795,10 +803,7 @@ pub fn list_all_pool_used(
 /// Compute `Total`, `Used`, `Available` counts for a pool.
 pub fn compute_pool_stats(pool: &IpPoolRecord, used_records: &[PoolUsedRecord]) -> PoolStats {
     let total = pool_total_count(pool);
-    let used = used_records
-        .iter()
-        .filter(|u| u.pool == pool.name)
-        .count() as u32;
+    let used = used_records.iter().filter(|u| u.pool == pool.name).count() as u32;
     let available = total.saturating_sub(used);
     PoolStats {
         total,
@@ -1755,7 +1760,13 @@ impl SystemBackend for Box<dyn SystemBackend> {
         disabled: Option<bool>,
         comment: Option<String>,
     ) -> Result<(), String> {
-        (**self).set_dhcp_client(id_or_index, add_default_route, use_peer_dns, disabled, comment)
+        (**self).set_dhcp_client(
+            id_or_index,
+            add_default_route,
+            use_peer_dns,
+            disabled,
+            comment,
+        )
     }
     fn renew_dhcp_client(&mut self, id_or_index: &str) -> Result<(), String> {
         (**self).renew_dhcp_client(id_or_index)
@@ -2140,7 +2151,12 @@ fn default_queue_types() -> Vec<BTreeMap<String, String>> {
     };
     vec![
         mk("*FFFFFFFD", "default", "pfifo", &[("pfifo-limit", "50")]),
-        mk("*FFFFFFFC", "ethernet-default", "pfifo", &[("pfifo-limit", "50")]),
+        mk(
+            "*FFFFFFFC",
+            "ethernet-default",
+            "pfifo",
+            &[("pfifo-limit", "50")],
+        ),
         mk(
             "*FFFFFFFB",
             "wireless-default",
@@ -2182,7 +2198,12 @@ fn default_queue_types() -> Vec<BTreeMap<String, String>> {
             &[("mq-pfifo-limit", "50")],
         ),
         // *FFFFFFFE == 4294967294: WinBox 4 default Queue Type ID for Simple Queue & Queue Tree
-        mk("*FFFFFFFE", "default-small", "pfifo", &[("pfifo-limit", "10")]),
+        mk(
+            "*FFFFFFFE",
+            "default-small",
+            "pfifo",
+            &[("pfifo-limit", "10")],
+        ),
         mk(
             "*FFFFFFF4",
             "fq-codel-default",
@@ -2208,9 +2229,7 @@ fn default_queue_types() -> Vec<BTreeMap<String, String>> {
 fn ensure_builtin_ppp_and_vpn_tables(
     generic_tables: &mut BTreeMap<String, Vec<BTreeMap<String, String>>>,
 ) {
-    let qtypes = generic_tables
-        .entry("queue/type".to_string())
-        .or_default();
+    let qtypes = generic_tables.entry("queue/type".to_string()).or_default();
     for builtin in default_queue_types() {
         let bname = builtin.get("name").cloned().unwrap_or_default();
         if !qtypes
@@ -2220,9 +2239,7 @@ fn ensure_builtin_ppp_and_vpn_tables(
             qtypes.push(builtin);
         }
     }
-    let profiles = generic_tables
-        .entry("ppp/profile".to_string())
-        .or_default();
+    let profiles = generic_tables.entry("ppp/profile".to_string()).or_default();
     for builtin in default_ppp_profiles() {
         let bname = builtin.get("name").cloned().unwrap_or_default();
         if !profiles
@@ -2556,12 +2573,8 @@ impl MockBackend {
         disabled: Option<bool>,
         comment: Option<String>,
     ) -> Result<(), String> {
-        let idx = Self::resolve_index_or_name(
-            &self.addresses,
-            id_or_index,
-            |a| &a.id,
-            |a| &a.address,
-        )?;
+        let idx =
+            Self::resolve_index_or_name(&self.addresses, id_or_index, |a| &a.id, |a| &a.address)?;
         let rec = &mut self.addresses[idx];
         if let Some(addr) = address {
             rec.address = addr.clone();
@@ -2984,7 +2997,8 @@ impl SystemBackend for MockBackend {
             if existing.get("default-name").map(String::as_str) == Some(new_name) {
                 // Renamed back to original hardware name -> remove mapping
                 let orig = existing.get("default-name").cloned().unwrap_or_default();
-                map_rows.retain(|r| r.get("default-name").map(String::as_str) != Some(orig.as_str()));
+                map_rows
+                    .retain(|r| r.get("default-name").map(String::as_str) != Some(orig.as_str()));
             } else {
                 existing.insert("name".into(), new_name.to_string());
             }
@@ -3371,7 +3385,10 @@ impl SystemBackend for MockBackend {
         if !self.interfaces.iter().any(|i| i.name == interface) {
             return Err(format!("interface '{interface}' does not exist"));
         }
-        if !matches!(openros_model::Value::parse_cidr(&address), Some((IpAddr::V4(_), _))) {
+        if !matches!(
+            openros_model::Value::parse_cidr(&address),
+            Some((IpAddr::V4(_), _))
+        ) {
             return Err(format!("invalid IPv4 CIDR address '{address}'"));
         }
         self.add_address_unchecked(address, interface, network, disabled, comment)
@@ -3387,7 +3404,10 @@ impl SystemBackend for MockBackend {
         comment: Option<String>,
     ) -> Result<(), String> {
         if let Some(ref addr) = address
-            && !matches!(openros_model::Value::parse_cidr(addr), Some((IpAddr::V4(_), _)))
+            && !matches!(
+                openros_model::Value::parse_cidr(addr),
+                Some((IpAddr::V4(_), _))
+            )
         {
             return Err(format!("invalid IPv4 CIDR address '{addr}'"));
         }
@@ -3400,23 +3420,15 @@ impl SystemBackend for MockBackend {
     }
 
     fn remove_address(&mut self, id_or_index: &str) -> Result<(), String> {
-        let idx = Self::resolve_index_or_name(
-            &self.addresses,
-            id_or_index,
-            |a| &a.id,
-            |a| &a.address,
-        )?;
+        let idx =
+            Self::resolve_index_or_name(&self.addresses, id_or_index, |a| &a.id, |a| &a.address)?;
         self.addresses.remove(idx);
         Ok(())
     }
 
     fn set_address_disabled(&mut self, id_or_index: &str, disabled: bool) -> Result<(), String> {
-        let idx = Self::resolve_index_or_name(
-            &self.addresses,
-            id_or_index,
-            |a| &a.id,
-            |a| &a.address,
-        )?;
+        let idx =
+            Self::resolve_index_or_name(&self.addresses, id_or_index, |a| &a.id, |a| &a.address)?;
         self.addresses[idx].disabled = disabled;
         Ok(())
     }
@@ -3460,12 +3472,8 @@ impl SystemBackend for MockBackend {
         disabled: Option<bool>,
         comment: Option<String>,
     ) -> Result<(), String> {
-        let idx = Self::resolve_index_or_name(
-            &self.routes,
-            id_or_index,
-            |r| &r.id,
-            |r| &r.dst_address,
-        )?;
+        let idx =
+            Self::resolve_index_or_name(&self.routes, id_or_index, |r| &r.id, |r| &r.dst_address)?;
         if let Some(d) = dst {
             if openros_model::Value::parse_cidr(&d).is_none() {
                 return Err(format!("invalid dst-address '{d}'"));
@@ -4435,11 +4443,12 @@ impl SystemBackend for MockBackend {
                     {
                         continue;
                     }
-                    let existing_cidrs = r
-                        .get("allowed-address")
-                        .map(String::as_str)
-                        .unwrap_or("");
-                    for ec in existing_cidrs.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                    let existing_cidrs = r.get("allowed-address").map(String::as_str).unwrap_or("");
+                    for ec in existing_cidrs
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                    {
                         if new_cidrs.iter().any(|nc| *nc == ec) {
                             return Err(format!(
                                 "wireguard allowed-address '{ec}' is already assigned to another peer on '{iface}'"
@@ -4451,7 +4460,9 @@ impl SystemBackend for MockBackend {
         }
         let id = self.alloc_id();
         fields.insert(".id".into(), id.clone());
-        fields.entry("disabled".into()).or_insert_with(|| "no".into());
+        fields
+            .entry("disabled".into())
+            .or_insert_with(|| "no".into());
         self.generic_tables
             .entry(table.to_string())
             .or_default()
@@ -4534,11 +4545,12 @@ impl SystemBackend for MockBackend {
                     {
                         continue;
                     }
-                    let existing_cidrs = r
-                        .get("allowed-address")
-                        .map(String::as_str)
-                        .unwrap_or("");
-                    for ec in existing_cidrs.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                    let existing_cidrs = r.get("allowed-address").map(String::as_str).unwrap_or("");
+                    for ec in existing_cidrs
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                    {
                         if new_cidrs.iter().any(|nc| *nc == ec) {
                             return Err(format!(
                                 "wireguard allowed-address '{ec}' is already assigned to another peer on '{iface}'"
@@ -4659,25 +4671,63 @@ impl SystemBackend for MockBackend {
                 max_id = max_id.max(v);
             }
         };
-        for r in &self.interface_lists { scan(&r.id); }
-        for r in &self.interface_list_members { scan(&r.id); }
-        for r in &self.addresses { scan(&r.id); }
-        for r in &self.routes { scan(&r.id); }
-        for r in &self.ipv6_addresses { scan(&r.id); }
-        for r in &self.ipv6_routes { scan(&r.id); }
-        for r in &self.arp_entries { scan(&r.id); }
-        for r in &self.vrfs { scan(&r.id); }
-        for r in &self.firewall_rules { scan(&r.id); }
-        for r in &self.address_lists { scan(&r.id); }
-        for r in &self.pools { scan(&r.id); }
-        for r in &self.dhcp_clients { scan(&r.id); }
-        for r in &self.dhcp_servers { scan(&r.id); }
-        for r in &self.dhcp_networks { scan(&r.id); }
-        for r in &self.dhcp_leases { scan(&r.id); }
-        for r in &self.dns_static { scan(&r.id); }
-        for r in &self.bridges { scan(&r.id); }
-        for r in &self.bridge_ports { scan(&r.id); }
-        for r in &self.vlans { scan(&r.id); }
+        for r in &self.interface_lists {
+            scan(&r.id);
+        }
+        for r in &self.interface_list_members {
+            scan(&r.id);
+        }
+        for r in &self.addresses {
+            scan(&r.id);
+        }
+        for r in &self.routes {
+            scan(&r.id);
+        }
+        for r in &self.ipv6_addresses {
+            scan(&r.id);
+        }
+        for r in &self.ipv6_routes {
+            scan(&r.id);
+        }
+        for r in &self.arp_entries {
+            scan(&r.id);
+        }
+        for r in &self.vrfs {
+            scan(&r.id);
+        }
+        for r in &self.firewall_rules {
+            scan(&r.id);
+        }
+        for r in &self.address_lists {
+            scan(&r.id);
+        }
+        for r in &self.pools {
+            scan(&r.id);
+        }
+        for r in &self.dhcp_clients {
+            scan(&r.id);
+        }
+        for r in &self.dhcp_servers {
+            scan(&r.id);
+        }
+        for r in &self.dhcp_networks {
+            scan(&r.id);
+        }
+        for r in &self.dhcp_leases {
+            scan(&r.id);
+        }
+        for r in &self.dns_static {
+            scan(&r.id);
+        }
+        for r in &self.bridges {
+            scan(&r.id);
+        }
+        for r in &self.bridge_ports {
+            scan(&r.id);
+        }
+        for r in &self.vlans {
+            scan(&r.id);
+        }
         for rows in self.generic_tables.values() {
             for r in rows {
                 if let Some(id) = r.get(".id") {

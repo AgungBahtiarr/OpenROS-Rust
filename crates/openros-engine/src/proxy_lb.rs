@@ -115,10 +115,7 @@ defaults\n\
             .map(String::as_str)
             .filter(|m| matches!(*m, "http" | "tcp"))
             .unwrap_or(def_mode);
-        let def_be = fe
-            .get("default-backend")
-            .map(String::as_str)
-            .unwrap_or("");
+        let def_be = fe.get("default-backend").map(String::as_str).unwrap_or("");
         out.push_str(&format!("frontend {name}\n"));
         out.push_str(&format!("    mode {mode}\n"));
         out.push_str(&format!("    bind {bind_addr}:{bind_port}\n"));

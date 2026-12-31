@@ -167,7 +167,11 @@ fn resolve_profile_name<B: SystemBackend>(g: &Engine<B>, id: u32) -> String {
     g.backend()
         .list_generic("ip/ipsec/profile")
         .iter()
-        .find(|r| r.get(".id").map(|s| non_preset_id(s) == id).unwrap_or(false))
+        .find(|r| {
+            r.get(".id")
+                .map(|s| non_preset_id(s) == id)
+                .unwrap_or(false)
+        })
         .and_then(|r| r.get("name"))
         .cloned()
         .unwrap_or_else(|| "default".into())
@@ -193,7 +197,11 @@ fn resolve_proposal_name<B: SystemBackend>(g: &Engine<B>, id: u32) -> String {
     g.backend()
         .list_generic("ip/ipsec/proposal")
         .iter()
-        .find(|r| r.get(".id").map(|s| non_preset_id(s) == id).unwrap_or(false))
+        .find(|r| {
+            r.get(".id")
+                .map(|s| non_preset_id(s) == id)
+                .unwrap_or(false)
+        })
         .and_then(|r| r.get("name"))
         .cloned()
         .unwrap_or_else(|| "default".into())
@@ -219,7 +227,11 @@ fn resolve_group_name<B: SystemBackend>(g: &Engine<B>, id: u32) -> String {
     g.backend()
         .list_generic("ip/ipsec/policy/group")
         .iter()
-        .find(|r| r.get(".id").map(|s| non_preset_id(s) == id).unwrap_or(false))
+        .find(|r| {
+            r.get(".id")
+                .map(|s| non_preset_id(s) == id)
+                .unwrap_or(false)
+        })
         .and_then(|r| r.get("name"))
         .cloned()
         .unwrap_or_else(|| "default".into())
@@ -241,7 +253,11 @@ fn resolve_peer_name<B: SystemBackend>(g: &Engine<B>, id: u32) -> Option<String>
     g.backend()
         .list_generic("ip/ipsec/peer")
         .iter()
-        .find(|r| r.get(".id").map(|s| stable_obj_id(s) == id).unwrap_or(false))
+        .find(|r| {
+            r.get(".id")
+                .map(|s| stable_obj_id(s) == id)
+                .unwrap_or(false)
+        })
         .and_then(|r| r.get("name"))
         .cloned()
 }
@@ -272,7 +288,11 @@ fn resolve_mode_config_name<B: SystemBackend>(g: &Engine<B>, id: u32) -> String 
     g.backend()
         .list_generic("ip/ipsec/mode-config")
         .iter()
-        .find(|r| r.get(".id").map(|s| non_preset_id(s) == id).unwrap_or(false))
+        .find(|r| {
+            r.get(".id")
+                .map(|s| non_preset_id(s) == id)
+                .unwrap_or(false)
+        })
         .and_then(|r| r.get("name"))
         .cloned()
         .unwrap_or_default()
@@ -391,7 +411,11 @@ fn encode_profile(id: u32, r: &BTreeMap<String, String>, preset: bool) -> M2Mess
     o.add_string(STD_NAME, name);
     o.add_u32(
         0x02,
-        profile_hash_to_u32(r.get("hash-algorithm").map(String::as_str).unwrap_or("sha256")),
+        profile_hash_to_u32(
+            r.get("hash-algorithm")
+                .map(String::as_str)
+                .unwrap_or("sha256"),
+        ),
     );
     let prf = match r.get("prf-algorithm").map(String::as_str).unwrap_or("auto") {
         "sha1" => 2,
@@ -403,13 +427,21 @@ fn encode_profile(id: u32, r: &BTreeMap<String, String>, preset: bool) -> M2Mess
     o.add_u32(0x0B, prf);
     o.add_u32(
         0x01,
-        profile_enc_to_mask(r.get("enc-algorithm").map(String::as_str).unwrap_or("aes-256")),
+        profile_enc_to_mask(
+            r.get("enc-algorithm")
+                .map(String::as_str)
+                .unwrap_or("aes-256"),
+        ),
     );
     o.add_u32(
         0x03,
         dh_group_to_mask(r.get("dh-group").map(String::as_str).unwrap_or("modp2048")),
     );
-    let pcheck = match r.get("proposal-check").map(String::as_str).unwrap_or("obey") {
+    let pcheck = match r
+        .get("proposal-check")
+        .map(String::as_str)
+        .unwrap_or("obey")
+    {
         "strict" => 2,
         "claim" => 3,
         "exact" => 4,
@@ -418,7 +450,10 @@ fn encode_profile(id: u32, r: &BTreeMap<String, String>, preset: bool) -> M2Mess
     o.add_u32(0x04, pcheck);
     o.add_u32(
         0x05,
-        parse_interval_secs(r.get("lifetime").map(String::as_str).unwrap_or("1d"), 86_400),
+        parse_interval_secs(
+            r.get("lifetime").map(String::as_str).unwrap_or("1d"),
+            86_400,
+        ),
     );
     o.add_u32(
         0x06,
@@ -519,7 +554,10 @@ fn handle_profiles<B: SystemBackend>(
                 parts.push(format!("dpd-maximum-failures={v}"));
             }
             let mut g = engine.lock().expect("engine mutex poisoned");
-            match g.execute(&format!("/ip ipsec profile add {}", parts.join(" ")), &session.username) {
+            match g.execute(
+                &format!("/ip ipsec profile add {}", parts.join(" ")),
+                &session.username,
+            ) {
                 Ok(out) => {
                     let id = out
                         .rows
@@ -574,7 +612,11 @@ fn handle_profiles<B: SystemBackend>(
                     .and_then(|r| r.get(".id").cloned())
             } else {
                 rows.iter()
-                    .find(|r| r.get(".id").map(|s| non_preset_id(s) == id).unwrap_or(false))
+                    .find(|r| {
+                        r.get(".id")
+                            .map(|s| non_preset_id(s) == id)
+                            .unwrap_or(false)
+                    })
                     .and_then(|r| r.get(".id").cloned())
             };
             let res = if let Some(rid) = rid {
@@ -608,7 +650,10 @@ fn handle_profiles<B: SystemBackend>(
                     let s = r.get(".id")?;
                     (non_preset_id(s) == id).then(|| s.clone())
                 }) {
-                    let _ = g.execute(&format!("/ip ipsec profile remove {rid}"), &session.username);
+                    let _ = g.execute(
+                        &format!("/ip ipsec profile remove {rid}"),
+                        &session.username,
+                    );
                 }
             }
             let mut rep = base_reply(msg);
@@ -678,7 +723,11 @@ fn proposal_enc_to_mask(s: &str) -> u32 {
             _ => {}
         }
     }
-    if mask == 0 { (1 << 21) | (1 << 5) } else { mask }
+    if mask == 0 {
+        (1 << 21) | (1 << 5)
+    } else {
+        mask
+    }
 }
 
 fn proposal_enc_from_mask(mask: u32) -> String {
@@ -753,7 +802,11 @@ fn encode_proposal(id: u32, r: &BTreeMap<String, String>, preset: bool) -> M2Mes
     o.add_string(STD_NAME, name);
     o.add_u32(
         0x05,
-        proposal_auth_to_mask(r.get("auth-algorithms").map(String::as_str).unwrap_or("sha256")),
+        proposal_auth_to_mask(
+            r.get("auth-algorithms")
+                .map(String::as_str)
+                .unwrap_or("sha256"),
+        ),
     );
     o.add_u32(
         0x06,
@@ -906,7 +959,11 @@ fn handle_proposals<B: SystemBackend>(
                     .and_then(|r| r.get(".id").cloned())
             } else {
                 rows.iter()
-                    .find(|r| r.get(".id").map(|s| non_preset_id(s) == id).unwrap_or(false))
+                    .find(|r| {
+                        r.get(".id")
+                            .map(|s| non_preset_id(s) == id)
+                            .unwrap_or(false)
+                    })
                     .and_then(|r| r.get(".id").cloned())
             };
             let res = if let Some(rid) = rid {
@@ -1050,7 +1107,11 @@ fn handle_groups<B: SystemBackend>(
 
 // ---- 4. Peers ([85, 4]) ----
 
-fn encode_peer<B: SystemBackend>(g: &Engine<B>, idx: usize, r: &BTreeMap<String, String>) -> M2Message {
+fn encode_peer<B: SystemBackend>(
+    g: &Engine<B>,
+    idx: usize,
+    r: &BTreeMap<String, String>,
+) -> M2Message {
     let mut o = M2Message::new();
     let id = r
         .get(".id")
@@ -1172,7 +1233,10 @@ fn handle_peers<B: SystemBackend>(
             if let Some(c) = msg.get_text(STD_COMMENT).filter(|s| !s.is_empty()) {
                 parts.push(format!("comment=\"{}\"", escape_q(&c)));
             }
-            match g.execute(&format!("/ip ipsec peer add {}", parts.join(" ")), &session.username) {
+            match g.execute(
+                &format!("/ip ipsec peer add {}", parts.join(" ")),
+                &session.username,
+            ) {
                 Ok(out) => {
                     let id = out
                         .rows
@@ -1195,7 +1259,11 @@ fn handle_peers<B: SystemBackend>(
             let rows = g.backend().list_generic("ip/ipsec/peer");
             let Some(rid) = rows
                 .iter()
-                .find(|r| r.get(".id").map(|s| stable_obj_id(s) == id).unwrap_or(false))
+                .find(|r| {
+                    r.get(".id")
+                        .map(|s| stable_obj_id(s) == id)
+                        .unwrap_or(false)
+                })
                 .and_then(|r| r.get(".id").cloned())
             else {
                 return error_reply(msg, ERR_NO_ITEM, "IPsec peer not found");
@@ -1260,7 +1328,11 @@ fn handle_peers<B: SystemBackend>(
             for &id in &ids {
                 if let Some(rid) = rows
                     .iter()
-                    .find(|r| r.get(".id").map(|s| stable_obj_id(s) == id).unwrap_or(false))
+                    .find(|r| {
+                        r.get(".id")
+                            .map(|s| stable_obj_id(s) == id)
+                            .unwrap_or(false)
+                    })
                     .and_then(|r| r.get(".id").cloned())
                 {
                     let _ = g.execute(&format!("/ip ipsec peer remove {rid}"), &session.username);
@@ -1376,7 +1448,11 @@ fn encode_identity<B: SystemBackend>(
     }
     o.add_u32(
         0x12,
-        id_type_to_u32(r.get("remote-id-type").map(String::as_str).unwrap_or("auto")),
+        id_type_to_u32(
+            r.get("remote-id-type")
+                .map(String::as_str)
+                .unwrap_or("auto"),
+        ),
     );
     if let Some(rid) = r.get("remote-id").filter(|s| !s.is_empty()) {
         o.add_string(0x15, rid);
@@ -1517,7 +1593,11 @@ fn handle_identities<B: SystemBackend>(
             let rows = g.backend().list_generic("ip/ipsec/identity");
             let Some(rid) = rows
                 .iter()
-                .find(|r| r.get(".id").map(|s| stable_obj_id(s) == id).unwrap_or(false))
+                .find(|r| {
+                    r.get(".id")
+                        .map(|s| stable_obj_id(s) == id)
+                        .unwrap_or(false)
+                })
                 .and_then(|r| r.get(".id").cloned())
             else {
                 return error_reply(msg, ERR_NO_ITEM, "IPsec identity not found");
@@ -1578,7 +1658,11 @@ fn handle_identities<B: SystemBackend>(
             for &id in &ids {
                 if let Some(rid) = rows
                     .iter()
-                    .find(|r| r.get(".id").map(|s| stable_obj_id(s) == id).unwrap_or(false))
+                    .find(|r| {
+                        r.get(".id")
+                            .map(|s| stable_obj_id(s) == id)
+                            .unwrap_or(false)
+                    })
                     .and_then(|r| r.get(".id").cloned())
                 {
                     let _ = g.execute(
@@ -1644,7 +1728,9 @@ fn encode_policy<B: SystemBackend>(
         &mut o,
         0x01,
         0x02,
-        r.get("src-address").map(String::as_str).unwrap_or("0.0.0.0/0"),
+        r.get("src-address")
+            .map(String::as_str)
+            .unwrap_or("0.0.0.0/0"),
     );
     if let Some(sp) = r.get("src-port").and_then(|s| s.parse::<u32>().ok()) {
         o.add_u32(0x03, sp);
@@ -1653,7 +1739,9 @@ fn encode_policy<B: SystemBackend>(
         &mut o,
         0x04,
         0x05,
-        r.get("dst-address").map(String::as_str).unwrap_or("0.0.0.0/0"),
+        r.get("dst-address")
+            .map(String::as_str)
+            .unwrap_or("0.0.0.0/0"),
     );
     if let Some(dp) = r.get("dst-port").and_then(|s| s.parse::<u32>().ok()) {
         o.add_u32(0x06, dp);
@@ -1773,7 +1861,10 @@ fn handle_policies<B: SystemBackend>(
                 parts.push(format!("template={}", if tmpl { "yes" } else { "no" }));
             }
             if let Some(gid) = msg.get_u32(0x1B) {
-                parts.push(format!("group=\"{}\"", escape_q(&resolve_group_name(&g, gid))));
+                parts.push(format!(
+                    "group=\"{}\"",
+                    escape_q(&resolve_group_name(&g, gid))
+                ));
             }
             if let Some(act) = msg.get_u32(0x11) {
                 let av = match act {
@@ -1792,7 +1883,10 @@ fn handle_policies<B: SystemBackend>(
                 parts.push(format!("level={lvv}"));
             }
             if let Some(ip) = msg.get_u32(0x09) {
-                parts.push(format!("ipsec-protocols={}", if ip == 1 { "ah" } else { "esp" }));
+                parts.push(format!(
+                    "ipsec-protocols={}",
+                    if ip == 1 { "ah" } else { "esp" }
+                ));
             }
             if let Some(prop_id) = msg.get_u32(0x0F) {
                 parts.push(format!(
@@ -1835,7 +1929,11 @@ fn handle_policies<B: SystemBackend>(
             let rows = g.backend().list_generic("ip/ipsec/policy");
             let Some(rid) = rows
                 .iter()
-                .find(|r| r.get(".id").map(|s| non_preset_id(s) == id).unwrap_or(false))
+                .find(|r| {
+                    r.get(".id")
+                        .map(|s| non_preset_id(s) == id)
+                        .unwrap_or(false)
+                })
                 .and_then(|r| r.get(".id").cloned())
             else {
                 return error_reply(msg, ERR_NO_ITEM, "IPsec policy not found");
@@ -1901,7 +1999,11 @@ fn handle_policies<B: SystemBackend>(
                 }
                 if let Some(rid) = rows
                     .iter()
-                    .find(|r| r.get(".id").map(|s| non_preset_id(s) == id).unwrap_or(false))
+                    .find(|r| {
+                        r.get(".id")
+                            .map(|s| non_preset_id(s) == id)
+                            .unwrap_or(false)
+                    })
                     .and_then(|r| r.get(".id").cloned())
                 {
                     let _ = g.execute(&format!("/ip ipsec policy remove {rid}"), &session.username);
@@ -2018,7 +2120,11 @@ fn handle_mode_configs<B: SystemBackend>(
                 }
                 if let Some(rid) = rows
                     .iter()
-                    .find(|r| r.get(".id").map(|s| non_preset_id(s) == id).unwrap_or(false))
+                    .find(|r| {
+                        r.get(".id")
+                            .map(|s| non_preset_id(s) == id)
+                            .unwrap_or(false)
+                    })
                     .and_then(|r| r.get(".id").cloned())
                 {
                     let _ = g.execute(
@@ -2125,7 +2231,9 @@ fn handle_installed_sas<B: SystemBackend>(
         o.add_u32(0x0B, 256);
         o.add_u64(
             0x13,
-            r.get("current-bytes").and_then(|s| s.parse().ok()).unwrap_or(0),
+            r.get("current-bytes")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(0),
         );
         objs.push(o);
     }
@@ -2158,10 +2266,15 @@ fn handle_keys<B: SystemBackend>(
                             .map(|s| stable_obj_id(s))
                             .unwrap_or((i + 1) as u32),
                     );
-                    o.add_string(STD_NAME, r.get("name").map(String::as_str).unwrap_or("key1"));
+                    o.add_string(
+                        STD_NAME,
+                        r.get("name").map(String::as_str).unwrap_or("key1"),
+                    );
                     o.add_u32(
                         0x01,
-                        r.get("key-size").and_then(|s| s.parse().ok()).unwrap_or(2048),
+                        r.get("key-size")
+                            .and_then(|s| s.parse().ok())
+                            .unwrap_or(2048),
                     );
                     o.add_bool(0x0B, true);
                     o.add_bool(0x0C, true);
@@ -2177,7 +2290,11 @@ fn handle_keys<B: SystemBackend>(
             for &id in &ids {
                 if let Some(rid) = rows
                     .iter()
-                    .find(|r| r.get(".id").map(|s| stable_obj_id(s) == id).unwrap_or(false))
+                    .find(|r| {
+                        r.get(".id")
+                            .map(|s| stable_obj_id(s) == id)
+                            .unwrap_or(false)
+                    })
                     .and_then(|r| r.get(".id").cloned())
                 {
                     let _ = g.execute(&format!("/ip ipsec key remove {rid}"), &session.username);
@@ -2221,7 +2338,10 @@ fn handle_settings<B: SystemBackend>(
             rep.add_u32(
                 0x03,
                 parse_interval_secs(
-                    saved.get("interim-update").map(String::as_str).unwrap_or("0s"),
+                    saved
+                        .get("interim-update")
+                        .map(String::as_str)
+                        .unwrap_or("0s"),
                     0,
                 ),
             );
@@ -2237,7 +2357,10 @@ fn handle_settings<B: SystemBackend>(
                 .next()
                 .unwrap_or_default();
             if let Some(b) = msg.get_bool(0x01) {
-                fields.insert("xauth-use-radius".into(), if b { "yes" } else { "no" }.into());
+                fields.insert(
+                    "xauth-use-radius".into(),
+                    if b { "yes" } else { "no" }.into(),
+                );
             }
             if let Some(b) = msg.get_bool(0x02) {
                 fields.insert("accounting".into(), if b { "yes" } else { "no" }.into());

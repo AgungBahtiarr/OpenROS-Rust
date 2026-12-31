@@ -357,7 +357,7 @@ pub fn kind_to_if_type(kind: &str) -> i32 {
         "bonding" => 161,                               // ieee8023adLag
         "wireguard" | "gre" | "ipip" | "6to4" | "vxlan" | "eoip" | "tun" => 131, // tunnel
         "pppoe-in" | "pppoe-out" | "l2tp-in" | "pptp-in" | "sstp-in" | "ovpn-in" | "ppp-in" => 23, // ppp
-        "lo" | "loopback" => 24,                        // softwareLoopback
+        "lo" | "loopback" => 24, // softwareLoopback
         _ => 6,
     }
 }
@@ -487,8 +487,8 @@ pub fn refresh_iface_from_sysfs(entry: &mut SnmpIfaceEntry) {
         .filter(|&v| v > 0)
         .map(|v| v.min(u64::from(u32::MAX) as i64) as u32);
     entry.speed_mbps = speed_mbps.unwrap_or_else(|| match kind_to_if_type(&entry.kind) {
-        23 => 100,   // PPP / L2TP / PPTP / SSTP / OVPN
-        _ => 1000,   // Ethernet / VirtIO / Bridge / VLAN / WireGuard default 1 Gbps
+        23 => 100, // PPP / L2TP / PPTP / SSTP / OVPN
+        _ => 1000, // Ethernet / VirtIO / Bridge / VLAN / WireGuard default 1 Gbps
     });
 
     let read_stat = |field: &str| -> u64 {
@@ -548,7 +548,8 @@ pub fn refresh_linux_fast_metrics(state: &mut SnmpState, cpu_tracker: &mut CpuSa
             }
         }
         if total > 0 {
-            let eff_free = avail.unwrap_or_else(|| free.saturating_add(buffers).saturating_add(cached));
+            let eff_free =
+                avail.unwrap_or_else(|| free.saturating_add(buffers).saturating_add(cached));
             state.mem_total_kib = total;
             state.mem_used_kib = total.saturating_sub(eff_free.min(total));
             state.mem_buffers_kib = buffers;
@@ -774,13 +775,22 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
         (6, &[1, 3, 6, 1, 4, 1, 14988], "MIKROTIK-MIB"),
     ];
     for &(idx, oid_cap, descr) in sys_or_entries {
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 1, 9, 1, 1, idx], SnmpVal::Integer(idx as i32));
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 1, 9, 1, 2, idx], SnmpVal::Oid(oid_cap.to_vec()));
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 1, 9, 1, 1, idx],
+            SnmpVal::Integer(idx as i32),
+        );
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 1, 9, 1, 2, idx],
+            SnmpVal::Oid(oid_cap.to_vec()),
+        );
         mib.insert(
             vec![1, 3, 6, 1, 2, 1, 1, 9, 1, 3, idx],
             SnmpVal::OctetString(descr.as_bytes().to_vec()),
         );
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 1, 9, 1, 4, idx], SnmpVal::TimeTicks(0));
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 1, 9, 1, 4, idx],
+            SnmpVal::TimeTicks(0),
+        );
     }
 
     // ---- 2. IF-MIB ifTable (1.3.6.1.2.1.2.*) ----
@@ -797,12 +807,18 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
         let admin_status = if iface.admin_up { 1 } else { 2 };
         let oper_status = if iface.oper_up { 1 } else { 2 };
 
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 1, i], SnmpVal::Integer(i as i32));
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 1, i],
+            SnmpVal::Integer(i as i32),
+        );
         mib.insert(
             vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 2, i],
             SnmpVal::OctetString(iface.name.as_bytes().to_vec()),
         );
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 3, i], SnmpVal::Integer(if_type));
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 3, i],
+            SnmpVal::Integer(if_type),
+        );
         mib.insert(
             vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 4, i],
             SnmpVal::Integer(iface.mtu.min(i32::MAX as u32) as i32),
@@ -832,7 +848,10 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
             vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 11, i],
             SnmpVal::Counter32((iface.rx_packets & 0xFFFF_FFFF) as u32),
         );
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 12, i], SnmpVal::Counter32(0));
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 12, i],
+            SnmpVal::Counter32(0),
+        );
         mib.insert(
             vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 13, i],
             SnmpVal::Counter32((iface.rx_dropped & 0xFFFF_FFFF) as u32),
@@ -841,7 +860,10 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
             vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 14, i],
             SnmpVal::Counter32((iface.rx_errors & 0xFFFF_FFFF) as u32),
         );
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 15, i], SnmpVal::Counter32(0));
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 15, i],
+            SnmpVal::Counter32(0),
+        );
         mib.insert(
             vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 16, i],
             SnmpVal::Counter32((iface.tx_bytes & 0xFFFF_FFFF) as u32),
@@ -850,7 +872,10 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
             vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 17, i],
             SnmpVal::Counter32((iface.tx_packets & 0xFFFF_FFFF) as u32),
         );
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 18, i], SnmpVal::Counter32(0));
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 18, i],
+            SnmpVal::Counter32(0),
+        );
         mib.insert(
             vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 19, i],
             SnmpVal::Counter32((iface.tx_dropped & 0xFFFF_FFFF) as u32),
@@ -860,7 +885,10 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
             SnmpVal::Counter32((iface.tx_errors & 0xFFFF_FFFF) as u32),
         );
         mib.insert(vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 21, i], SnmpVal::Gauge32(0));
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 22, i], SnmpVal::Oid(vec![0, 0]));
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 2, 2, 1, 22, i],
+            SnmpVal::Oid(vec![0, 0]),
+        );
     }
 
     // ---- 3. IP-MIB (1.3.6.1.2.1.4.*) ----
@@ -922,7 +950,10 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
     );
     let (mem_unit, mem_size, mem_used) = scale_storage_kib(state.mem_total_kib, state.mem_used_kib);
     let mem_idx = 65_536u32;
-    mib.insert(vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 1, mem_idx], SnmpVal::Integer(mem_idx as i32));
+    mib.insert(
+        vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 1, mem_idx],
+        SnmpVal::Integer(mem_idx as i32),
+    );
     mib.insert(
         vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 2, mem_idx],
         SnmpVal::Oid(vec![1, 3, 6, 1, 2, 1, 25, 2, 1, 2]), // hrStorageRam
@@ -931,15 +962,30 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
         vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 3, mem_idx],
         SnmpVal::OctetString(b"main memory".to_vec()),
     );
-    mib.insert(vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 4, mem_idx], SnmpVal::Integer(mem_unit));
-    mib.insert(vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 5, mem_idx], SnmpVal::Integer(mem_size));
-    mib.insert(vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 6, mem_idx], SnmpVal::Integer(mem_used));
-    mib.insert(vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 7, mem_idx], SnmpVal::Counter32(0));
+    mib.insert(
+        vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 4, mem_idx],
+        SnmpVal::Integer(mem_unit),
+    );
+    mib.insert(
+        vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 5, mem_idx],
+        SnmpVal::Integer(mem_size),
+    );
+    mib.insert(
+        vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 6, mem_idx],
+        SnmpVal::Integer(mem_used),
+    );
+    mib.insert(
+        vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 7, mem_idx],
+        SnmpVal::Counter32(0),
+    );
 
     let (disk_unit, disk_size, disk_used) =
         scale_storage_kib(state.disk_total_kib, state.disk_used_kib);
     let disk_idx = 131_073u32;
-    mib.insert(vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 1, disk_idx], SnmpVal::Integer(disk_idx as i32));
+    mib.insert(
+        vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 1, disk_idx],
+        SnmpVal::Integer(disk_idx as i32),
+    );
     mib.insert(
         vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 2, disk_idx],
         SnmpVal::Oid(vec![1, 3, 6, 1, 2, 1, 25, 2, 1, 4]), // hrStorageFixedDisk
@@ -948,10 +994,22 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
         vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 3, disk_idx],
         SnmpVal::OctetString(b"system disk".to_vec()),
     );
-    mib.insert(vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 4, disk_idx], SnmpVal::Integer(disk_unit));
-    mib.insert(vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 5, disk_idx], SnmpVal::Integer(disk_size));
-    mib.insert(vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 6, disk_idx], SnmpVal::Integer(disk_used));
-    mib.insert(vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 7, disk_idx], SnmpVal::Counter32(0));
+    mib.insert(
+        vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 4, disk_idx],
+        SnmpVal::Integer(disk_unit),
+    );
+    mib.insert(
+        vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 5, disk_idx],
+        SnmpVal::Integer(disk_size),
+    );
+    mib.insert(
+        vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 6, disk_idx],
+        SnmpVal::Integer(disk_used),
+    );
+    mib.insert(
+        vec![1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 7, disk_idx],
+        SnmpVal::Counter32(0),
+    );
 
     // hrDeviceTable + hrProcessorTable (1-based per CPU core)
     let cpu_loads = if state.cpu_loads.is_empty() {
@@ -961,7 +1019,10 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
     };
     for (idx0, load) in cpu_loads.iter().enumerate() {
         let c = (idx0 + 1) as u32;
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 25, 3, 2, 1, 1, c], SnmpVal::Integer(c as i32));
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 25, 3, 2, 1, 1, c],
+            SnmpVal::Integer(c as i32),
+        );
         mib.insert(
             vec![1, 3, 6, 1, 2, 1, 25, 3, 2, 1, 2, c],
             SnmpVal::Oid(vec![1, 3, 6, 1, 2, 1, 25, 3, 1, 3]), // hrDeviceProcessor
@@ -970,11 +1031,23 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
             vec![1, 3, 6, 1, 2, 1, 25, 3, 2, 1, 3, c],
             SnmpVal::OctetString(state.cpu_model.as_bytes().to_vec()),
         );
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 25, 3, 2, 1, 4, c], SnmpVal::Oid(vec![0, 0]));
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 25, 3, 2, 1, 5, c], SnmpVal::Integer(2)); // running
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 25, 3, 2, 1, 6, c], SnmpVal::Counter32(0));
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 25, 3, 2, 1, 4, c],
+            SnmpVal::Oid(vec![0, 0]),
+        );
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 25, 3, 2, 1, 5, c],
+            SnmpVal::Integer(2),
+        ); // running
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 25, 3, 2, 1, 6, c],
+            SnmpVal::Counter32(0),
+        );
 
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 25, 3, 3, 1, 1, c], SnmpVal::Oid(vec![0, 0]));
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 25, 3, 3, 1, 1, c],
+            SnmpVal::Oid(vec![0, 0]),
+        );
         mib.insert(
             vec![1, 3, 6, 1, 2, 1, 25, 3, 3, 1, 2, c],
             SnmpVal::Integer((*load).min(100) as i32),
@@ -993,9 +1066,18 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
             vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 2, i],
             SnmpVal::Counter32((iface.rx_multicast & 0xFFFF_FFFF) as u32),
         );
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 3, i], SnmpVal::Counter32(0));
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 4, i], SnmpVal::Counter32(0));
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 5, i], SnmpVal::Counter32(0));
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 3, i],
+            SnmpVal::Counter32(0),
+        );
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 4, i],
+            SnmpVal::Counter32(0),
+        );
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 5, i],
+            SnmpVal::Counter32(0),
+        );
         mib.insert(
             vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 6, i],
             SnmpVal::Counter64(iface.rx_bytes),
@@ -1008,7 +1090,10 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
             vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 8, i],
             SnmpVal::Counter64(iface.rx_multicast),
         );
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 9, i], SnmpVal::Counter64(0));
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 9, i],
+            SnmpVal::Counter64(0),
+        );
         mib.insert(
             vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 10, i],
             SnmpVal::Counter64(iface.tx_bytes),
@@ -1017,14 +1102,26 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
             vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 11, i],
             SnmpVal::Counter64(iface.tx_packets),
         );
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 12, i], SnmpVal::Counter64(0));
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 13, i], SnmpVal::Counter64(0));
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 14, i], SnmpVal::Integer(1)); // linkUpDownTrapEnable
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 12, i],
+            SnmpVal::Counter64(0),
+        );
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 13, i],
+            SnmpVal::Counter64(0),
+        );
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 14, i],
+            SnmpVal::Integer(1),
+        ); // linkUpDownTrapEnable
         mib.insert(
             vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 15, i],
             SnmpVal::Gauge32(iface.speed_mbps),
         );
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 16, i], SnmpVal::Integer(2)); // promiscuousMode = false
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 16, i],
+            SnmpVal::Integer(2),
+        ); // promiscuousMode = false
         mib.insert(
             vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 17, i],
             SnmpVal::Integer(if is_physical { 1 } else { 2 }),
@@ -1033,7 +1130,10 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
             vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 18, i],
             SnmpVal::OctetString(iface.alias.as_bytes().to_vec()),
         );
-        mib.insert(vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 19, i], SnmpVal::TimeTicks(0));
+        mib.insert(
+            vec![1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 19, i],
+            SnmpVal::TimeTicks(0),
+        );
     }
     mib.insert(vec![1, 3, 6, 1, 2, 1, 31, 1, 5, 0], SnmpVal::TimeTicks(0)); // ifTableLastChange
 
@@ -1047,7 +1147,10 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
         vec![1, 3, 6, 1, 6, 3, 10, 2, 1, 3, 0],
         SnmpVal::Integer(((state.uptime_ticks / 100) as i32).max(0)),
     ); // snmpEngineTime (seconds)
-    mib.insert(vec![1, 3, 6, 1, 6, 3, 10, 2, 1, 4, 0], SnmpVal::Integer(1472)); // snmpEngineMaxMessageSize
+    mib.insert(
+        vec![1, 3, 6, 1, 6, 3, 10, 2, 1, 4, 0],
+        SnmpVal::Integer(1472),
+    ); // snmpEngineMaxMessageSize
 
     // ---- 6b. UCD-SNMP-MIB (1.3.6.1.4.1.2021.*) - Memory, Disk, Load Average & CPU Stats ----
     let mem_avail_kib = state.mem_total_kib.saturating_sub(state.mem_used_kib);
@@ -1087,14 +1190,26 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
     } else {
         0
     };
-    mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 1, 1], SnmpVal::Integer(1));
-    mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 2, 1], SnmpVal::OctetString(b"/".to_vec()));
+    mib.insert(
+        vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 1, 1],
+        SnmpVal::Integer(1),
+    );
+    mib.insert(
+        vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 2, 1],
+        SnmpVal::OctetString(b"/".to_vec()),
+    );
     mib.insert(
         vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 3, 1],
         SnmpVal::OctetString(b"system disk".to_vec()),
     );
-    mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 4, 1], SnmpVal::Integer(0));
-    mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 5, 1], SnmpVal::Integer(-1));
+    mib.insert(
+        vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 4, 1],
+        SnmpVal::Integer(0),
+    );
+    mib.insert(
+        vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 5, 1],
+        SnmpVal::Integer(-1),
+    );
     mib.insert(
         vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 6, 1],
         SnmpVal::Integer(state.disk_total_kib.min(i32::MAX as u64) as i32),
@@ -1107,8 +1222,14 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
         vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 8, 1],
         SnmpVal::Integer(state.disk_used_kib.min(i32::MAX as u64) as i32),
     );
-    mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 9, 1], SnmpVal::Integer(disk_pct));
-    mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 10, 1], SnmpVal::Integer(0));
+    mib.insert(
+        vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 9, 1],
+        SnmpVal::Integer(disk_pct),
+    );
+    mib.insert(
+        vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 10, 1],
+        SnmpVal::Integer(0),
+    );
     mib.insert(
         vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 11, 1],
         SnmpVal::Gauge32((state.disk_total_kib & 0xFFFF_FFFF) as u32),
@@ -1133,15 +1254,24 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
         vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 16, 1],
         SnmpVal::Gauge32((state.disk_used_kib >> 32) as u32),
     );
-    mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 100, 1], SnmpVal::Integer(0));
-    mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 101, 1], SnmpVal::OctetString(Vec::new()));
+    mib.insert(
+        vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 100, 1],
+        SnmpVal::Integer(0),
+    );
+    mib.insert(
+        vec![1, 3, 6, 1, 4, 1, 2021, 9, 1, 101, 1],
+        SnmpVal::OctetString(Vec::new()),
+    );
 
     // UCD laTable (.2021.10.1.*)
     let la_names = ["Load-1", "Load-5", "Load-15"];
     for (idx0, &name) in la_names.iter().enumerate() {
         let idx = (idx0 + 1) as u32;
         let val = state.load_avg[idx0];
-        mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 10, 1, 1, idx], SnmpVal::Integer(idx as i32));
+        mib.insert(
+            vec![1, 3, 6, 1, 4, 1, 2021, 10, 1, 1, idx],
+            SnmpVal::Integer(idx as i32),
+        );
         mib.insert(
             vec![1, 3, 6, 1, 4, 1, 2021, 10, 1, 2, idx],
             SnmpVal::OctetString(name.as_bytes().to_vec()),
@@ -1158,8 +1288,14 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
             vec![1, 3, 6, 1, 4, 1, 2021, 10, 1, 5, idx],
             SnmpVal::Integer((val * 100.0).round() as i32),
         );
-        mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 10, 1, 100, idx], SnmpVal::Integer(0));
-        mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 10, 1, 101, idx], SnmpVal::OctetString(Vec::new()));
+        mib.insert(
+            vec![1, 3, 6, 1, 4, 1, 2021, 10, 1, 100, idx],
+            SnmpVal::Integer(0),
+        );
+        mib.insert(
+            vec![1, 3, 6, 1, 4, 1, 2021, 10, 1, 101, idx],
+            SnmpVal::OctetString(Vec::new()),
+        );
     }
 
     // UCD systemStats (.2021.11.*)
@@ -1175,20 +1311,50 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
         vec![1, 3, 6, 1, 4, 1, 2021, 11, 11, 0],
         SnmpVal::Integer(state.cpu_idle_pct.min(100) as i32),
     ); // ssCpuIdle
-    mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 11, 50, 0], SnmpVal::Counter32(state.cpu_raw[0])); // ssCpuRawUser
-    mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 11, 51, 0], SnmpVal::Counter32(state.cpu_raw[1])); // ssCpuRawNice
-    mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 11, 52, 0], SnmpVal::Counter32(state.cpu_raw[2])); // ssCpuRawSystem
-    mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 11, 53, 0], SnmpVal::Counter32(state.cpu_raw[3])); // ssCpuRawIdle
-    mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 11, 54, 0], SnmpVal::Counter32(state.cpu_raw[4])); // ssCpuRawWait
-    mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 11, 55, 0], SnmpVal::Counter32(state.cpu_raw[2])); // ssCpuRawKernel
-    mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 11, 56, 0], SnmpVal::Counter32(state.cpu_raw[5])); // ssCpuRawInterrupt
-    mib.insert(vec![1, 3, 6, 1, 4, 1, 2021, 11, 61, 0], SnmpVal::Counter32(state.cpu_raw[6])); // ssCpuRawSoftIRQ
+    mib.insert(
+        vec![1, 3, 6, 1, 4, 1, 2021, 11, 50, 0],
+        SnmpVal::Counter32(state.cpu_raw[0]),
+    ); // ssCpuRawUser
+    mib.insert(
+        vec![1, 3, 6, 1, 4, 1, 2021, 11, 51, 0],
+        SnmpVal::Counter32(state.cpu_raw[1]),
+    ); // ssCpuRawNice
+    mib.insert(
+        vec![1, 3, 6, 1, 4, 1, 2021, 11, 52, 0],
+        SnmpVal::Counter32(state.cpu_raw[2]),
+    ); // ssCpuRawSystem
+    mib.insert(
+        vec![1, 3, 6, 1, 4, 1, 2021, 11, 53, 0],
+        SnmpVal::Counter32(state.cpu_raw[3]),
+    ); // ssCpuRawIdle
+    mib.insert(
+        vec![1, 3, 6, 1, 4, 1, 2021, 11, 54, 0],
+        SnmpVal::Counter32(state.cpu_raw[4]),
+    ); // ssCpuRawWait
+    mib.insert(
+        vec![1, 3, 6, 1, 4, 1, 2021, 11, 55, 0],
+        SnmpVal::Counter32(state.cpu_raw[2]),
+    ); // ssCpuRawKernel
+    mib.insert(
+        vec![1, 3, 6, 1, 4, 1, 2021, 11, 56, 0],
+        SnmpVal::Counter32(state.cpu_raw[5]),
+    ); // ssCpuRawInterrupt
+    mib.insert(
+        vec![1, 3, 6, 1, 4, 1, 2021, 11, 61, 0],
+        SnmpVal::Counter32(state.cpu_raw[6]),
+    ); // ssCpuRawSoftIRQ
 
     // ---- 7. MIKROTIK-MIB (1.3.6.1.4.1.14988.1.1.*) ----
     // mtxrHealth (only populate when real thermal sensor is present)
     if let Some(temp) = state.cpu_temp_decic {
-        mib.insert(vec![1, 3, 6, 1, 4, 1, 14988, 1, 1, 3, 10, 0], SnmpVal::Integer(temp));
-        mib.insert(vec![1, 3, 6, 1, 4, 1, 14988, 1, 1, 3, 11, 0], SnmpVal::Integer(temp));
+        mib.insert(
+            vec![1, 3, 6, 1, 4, 1, 14988, 1, 1, 3, 10, 0],
+            SnmpVal::Integer(temp),
+        );
+        mib.insert(
+            vec![1, 3, 6, 1, 4, 1, 14988, 1, 1, 3, 11, 0],
+            SnmpVal::Integer(temp),
+        );
     }
 
     // mtxrLicense
@@ -1200,7 +1366,10 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
         vec![1, 3, 6, 1, 4, 1, 14988, 1, 1, 4, 2, 0],
         SnmpVal::OctetString(b"7.x".to_vec()),
     );
-    mib.insert(vec![1, 3, 6, 1, 4, 1, 14988, 1, 1, 4, 3, 0], SnmpVal::Integer(6));
+    mib.insert(
+        vec![1, 3, 6, 1, 4, 1, 14988, 1, 1, 4, 3, 0],
+        SnmpVal::Integer(6),
+    );
     mib.insert(
         vec![1, 3, 6, 1, 4, 1, 14988, 1, 1, 4, 4, 0],
         SnmpVal::OctetString(
@@ -1213,7 +1382,10 @@ fn build_mib(state: &SnmpState) -> BTreeMap<Vec<u32>, SnmpVal> {
     );
 
     // mtxrSystem
-    mib.insert(vec![1, 3, 6, 1, 4, 1, 14988, 1, 1, 7, 1, 0], SnmpVal::Integer(0));
+    mib.insert(
+        vec![1, 3, 6, 1, 4, 1, 14988, 1, 1, 7, 1, 0],
+        SnmpVal::Integer(0),
+    );
     mib.insert(
         vec![1, 3, 6, 1, 4, 1, 14988, 1, 1, 7, 3, 0],
         SnmpVal::OctetString(state.serial_number.as_bytes().to_vec()),
@@ -1731,77 +1903,135 @@ mod tests {
         let resp = handle_snmp_packet(&req, &st).expect("valid SNMP response");
         let vbs = decode_response_varbinds(&resp);
         assert_eq!(vbs[0].2, b"CoreRouter-ID");
-        assert!(handle_snmp_packet(&build_get_request("wrong", 43, &[1, 3, 6, 1, 2, 1, 1, 5, 0]), &st).is_none());
+        assert!(
+            handle_snmp_packet(
+                &build_get_request("wrong", 43, &[1, 3, 6, 1, 2, 1, 1, 5, 0]),
+                &st
+            )
+            .is_none()
+        );
 
         // 2. ifAdminStatus (.7.2) = 1 (up) and ifOperStatus (.8.2) = 1 (up)
         let admin_vbs = decode_response_varbinds(
-            &handle_snmp_packet(&build_get_request("public", 44, &[1, 3, 6, 1, 2, 1, 2, 2, 1, 7, 2]), &st).unwrap(),
+            &handle_snmp_packet(
+                &build_get_request("public", 44, &[1, 3, 6, 1, 2, 1, 2, 2, 1, 7, 2]),
+                &st,
+            )
+            .unwrap(),
         );
         assert_eq!(admin_vbs[0].1, 0x02);
         assert_eq!(decode_int(&admin_vbs[0].2), 1);
 
         let oper_vbs = decode_response_varbinds(
-            &handle_snmp_packet(&build_get_request("public", 45, &[1, 3, 6, 1, 2, 1, 2, 2, 1, 8, 2]), &st).unwrap(),
+            &handle_snmp_packet(
+                &build_get_request("public", 45, &[1, 3, 6, 1, 2, 1, 2, 2, 1, 8, 2]),
+                &st,
+            )
+            .unwrap(),
         );
         assert_eq!(decode_int(&oper_vbs[0].2), 1);
 
         // 3. 64-bit ifHCInOctets (.31.1.1.1.6.2) & ifHCOutOctets (.31.1.1.1.10.2) & ifHighSpeed (.15.2)
         let hc_in = decode_response_varbinds(
-            &handle_snmp_packet(&build_get_request("public", 46, &[1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 6, 2]), &st).unwrap(),
+            &handle_snmp_packet(
+                &build_get_request("public", 46, &[1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 6, 2]),
+                &st,
+            )
+            .unwrap(),
         );
         assert_eq!(hc_in[0].1, 0x46); // Counter64
         assert_eq!(decode_u64_be(&hc_in[0].2), 5_000_000_123);
 
         let hc_out = decode_response_varbinds(
-            &handle_snmp_packet(&build_get_request("public", 47, &[1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 10, 2]), &st).unwrap(),
+            &handle_snmp_packet(
+                &build_get_request("public", 47, &[1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 10, 2]),
+                &st,
+            )
+            .unwrap(),
         );
         assert_eq!(hc_out[0].1, 0x46);
         assert_eq!(decode_u64_be(&hc_out[0].2), 9_876_543_210);
 
         let high_spd = decode_response_varbinds(
-            &handle_snmp_packet(&build_get_request("public", 48, &[1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 15, 2]), &st).unwrap(),
+            &handle_snmp_packet(
+                &build_get_request("public", 48, &[1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 15, 2]),
+                &st,
+            )
+            .unwrap(),
         );
         assert_eq!(high_spd[0].1, 0x42); // Gauge32
         assert_eq!(decode_u64_be(&high_spd[0].2), 1000);
 
         // 4. HOST-RESOURCES-MIB: hrMemorySize, hrStorageTable (65536=RAM, 131073=Disk), hrProcessorLoad
         let mem = decode_response_varbinds(
-            &handle_snmp_packet(&build_get_request("public", 49, &[1, 3, 6, 1, 2, 1, 25, 2, 2, 0]), &st).unwrap(),
+            &handle_snmp_packet(
+                &build_get_request("public", 49, &[1, 3, 6, 1, 2, 1, 25, 2, 2, 0]),
+                &st,
+            )
+            .unwrap(),
         );
         assert_eq!(decode_int(&mem[0].2), 2_097_152);
 
         let ram_used = decode_response_varbinds(
-            &handle_snmp_packet(&build_get_request("public", 50, &[1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 6, 65536]), &st).unwrap(),
+            &handle_snmp_packet(
+                &build_get_request("public", 50, &[1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 6, 65536]),
+                &st,
+            )
+            .unwrap(),
         );
         assert_eq!(decode_int(&ram_used[0].2), 524_288);
 
         let disk_descr = decode_response_varbinds(
-            &handle_snmp_packet(&build_get_request("public", 51, &[1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 3, 131073]), &st).unwrap(),
+            &handle_snmp_packet(
+                &build_get_request("public", 51, &[1, 3, 6, 1, 2, 1, 25, 2, 3, 1, 3, 131073]),
+                &st,
+            )
+            .unwrap(),
         );
         assert_eq!(disk_descr[0].2, b"system disk");
 
         let cpu1 = decode_response_varbinds(
-            &handle_snmp_packet(&build_get_request("public", 52, &[1, 3, 6, 1, 2, 1, 25, 3, 3, 1, 2, 1]), &st).unwrap(),
+            &handle_snmp_packet(
+                &build_get_request("public", 52, &[1, 3, 6, 1, 2, 1, 25, 3, 3, 1, 2, 1]),
+                &st,
+            )
+            .unwrap(),
         );
         let cpu2 = decode_response_varbinds(
-            &handle_snmp_packet(&build_get_request("public", 53, &[1, 3, 6, 1, 2, 1, 25, 3, 3, 1, 2, 2]), &st).unwrap(),
+            &handle_snmp_packet(
+                &build_get_request("public", 53, &[1, 3, 6, 1, 2, 1, 25, 3, 3, 1, 2, 2]),
+                &st,
+            )
+            .unwrap(),
         );
         assert_eq!(decode_int(&cpu1[0].2), 14);
         assert_eq!(decode_int(&cpu2[0].2), 27);
 
         // 4b. UCD-SNMP-MIB: memTotalReal, dskPercent, ssCpuIdle
         let ucd_mem = decode_response_varbinds(
-            &handle_snmp_packet(&build_get_request("public", 55, &[1, 3, 6, 1, 4, 1, 2021, 4, 5, 0]), &st).unwrap(),
+            &handle_snmp_packet(
+                &build_get_request("public", 55, &[1, 3, 6, 1, 4, 1, 2021, 4, 5, 0]),
+                &st,
+            )
+            .unwrap(),
         );
         assert_eq!(decode_int(&ucd_mem[0].2), 2_097_152);
         let ucd_dsk_pct = decode_response_varbinds(
-            &handle_snmp_packet(&build_get_request("public", 56, &[1, 3, 6, 1, 4, 1, 2021, 9, 1, 9, 1]), &st).unwrap(),
+            &handle_snmp_packet(
+                &build_get_request("public", 56, &[1, 3, 6, 1, 4, 1, 2021, 9, 1, 9, 1]),
+                &st,
+            )
+            .unwrap(),
         );
         assert_eq!(decode_int(&ucd_dsk_pct[0].2), 12); // 16384 / 131072 = 12%
 
         // 5. MIKROTIK-MIB board name & 64-bit interface stats
         let board = decode_response_varbinds(
-            &handle_snmp_packet(&build_get_request("public", 54, &[1, 3, 6, 1, 4, 1, 14988, 1, 1, 7, 8, 0]), &st).unwrap(),
+            &handle_snmp_packet(
+                &build_get_request("public", 54, &[1, 3, 6, 1, 4, 1, 14988, 1, 1, 7, 8, 0]),
+                &st,
+            )
+            .unwrap(),
         );
         assert_eq!(board[0].2, b"OpenROS-Rust x86_64");
     }
@@ -1869,12 +2099,27 @@ mod tests {
         }
         let mut tracker = CpuSampleTracker::default();
         refresh_linux_fast_metrics(&mut st, &mut tracker);
-        assert!(st.mem_total_kib > 0, "live /proc/meminfo must populate mem_total_kib");
-        assert!(!st.cpu_loads.is_empty(), "live /proc/stat must populate per-core cpu_loads");
+        assert!(
+            st.mem_total_kib > 0,
+            "live /proc/meminfo must populate mem_total_kib"
+        );
+        assert!(
+            !st.cpu_loads.is_empty(),
+            "live /proc/stat must populate per-core cpu_loads"
+        );
         if let Some(first_if) = st.ifaces.first() {
-            assert!(first_if.speed_mbps > 0, "speed_mbps must be positive even on VirtIO");
-            assert!(first_if.admin_up, "active Linux interface should report admin_up=true");
-            assert!(first_if.oper_up, "active Linux interface should report oper_up=true");
+            assert!(
+                first_if.speed_mbps > 0,
+                "speed_mbps must be positive even on VirtIO"
+            );
+            assert!(
+                first_if.admin_up,
+                "active Linux interface should report admin_up=true"
+            );
+            assert!(
+                first_if.oper_up,
+                "active Linux interface should report oper_up=true"
+            );
         }
 
         // Full SNMPv2c GetBulk walk from 1.3.6.1 must advance strictly monotonically and fit UDP MTU
@@ -1883,7 +2128,11 @@ mod tests {
         for step in 0..200 {
             let req = build_get_bulk_request("public", 100 + step, 0, 25, &[&cursor]);
             let resp = handle_snmp_packet(&req, &st).expect("bulk step response");
-            assert!(resp.len() <= 1472, "SNMP response {}B exceeded UDP MTU", resp.len());
+            assert!(
+                resp.len() <= 1472,
+                "SNMP response {}B exceeded UDP MTU",
+                resp.len()
+            );
             let vbs = decode_response_varbinds(&resp);
             assert!(!vbs.is_empty());
             let mut hit_end = false;
@@ -1892,7 +2141,10 @@ mod tests {
                     hit_end = true;
                     break;
                 }
-                assert!(*oid > cursor, "OID must strictly increase: {oid:?} <= {cursor:?}");
+                assert!(
+                    *oid > cursor,
+                    "OID must strictly increase: {oid:?} <= {cursor:?}"
+                );
                 cursor = oid.clone();
                 seen += 1;
             }
@@ -1900,6 +2152,9 @@ mod tests {
                 break;
             }
         }
-        assert!(seen >= 30, "expected full MIB walk to expose >= 30 OIDs, got {seen}");
+        assert!(
+            seen >= 30,
+            "expected full MIB walk to expose >= 30 OIDs, got {seen}"
+        );
     }
 }

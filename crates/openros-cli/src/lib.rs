@@ -406,8 +406,9 @@ pub fn wrap_with_pty(program: &str, args: &[String]) -> (String, Vec<String>) {
 
 fn shell_quote(s: &str) -> String {
     if !s.is_empty()
-        && s.bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'-' | b'_' | b'.' | b':' | b'=' | b','))
+        && s.bytes().all(|b| {
+            b.is_ascii_alphanumeric() || matches!(b, b'/' | b'-' | b'_' | b'.' | b':' | b'=' | b',')
+        })
     {
         s.to_string()
     } else {
@@ -508,11 +509,7 @@ fn parameters_for(menu: &MenuSpec, verb: &str) -> Vec<&'static str> {
             "send-redirects",
             "accept-redirects",
         ],
-        ("ipv6/settings", "set") => vec![
-            "forward",
-            "accept-router-advertisements",
-            "disable-ipv6",
-        ],
+        ("ipv6/settings", "set") => vec!["forward", "accept-router-advertisements", "disable-ipv6"],
         ("ipv6/firewall/filter" | "ipv6/firewall/mangle" | "ipv6/firewall/raw", "add" | "set") => {
             vec![
                 "chain",
@@ -562,7 +559,12 @@ fn parameters_for(menu: &MenuSpec, verb: &str) -> Vec<&'static str> {
             "advertise-dns",
             "disabled",
         ],
-        ("ipv6/nd/prefix", "add") => vec!["prefix", "interface", "valid-lifetime", "preferred-lifetime"],
+        ("ipv6/nd/prefix", "add") => vec![
+            "prefix",
+            "interface",
+            "valid-lifetime",
+            "preferred-lifetime",
+        ],
         ("interface/gre" | "interface/ipip" | "interface/6to4", "add" | "set") => vec![
             "name",
             "local-address",
@@ -572,7 +574,9 @@ fn parameters_for(menu: &MenuSpec, verb: &str) -> Vec<&'static str> {
             "comment",
         ],
         ("interface/bridge/vlan", "add" | "set") => {
-            vec!["bridge", "vlan-ids", "tagged", "untagged", "disabled", "comment"]
+            vec![
+                "bridge", "vlan-ids", "tagged", "untagged", "disabled", "comment",
+            ]
         }
         ("interface/bridge/filter" | "interface/bridge/nat", "add" | "set") => vec![
             "chain",
@@ -593,13 +597,9 @@ fn parameters_for(menu: &MenuSpec, verb: &str) -> Vec<&'static str> {
             "disabled",
             "comment",
         ],
-        ("ip/dhcp-server", "add") => vec![
-            "name",
-            "interface",
-            "address-pool",
-            "lease-time",
-            "comment",
-        ],
+        ("ip/dhcp-server", "add") => {
+            vec!["name", "interface", "address-pool", "lease-time", "comment"]
+        }
         ("ip/dhcp-server/network", "add") => {
             vec!["address", "gateway", "dns-server", "domain", "comment"]
         }
@@ -649,7 +649,9 @@ fn parameters_for(menu: &MenuSpec, verb: &str) -> Vec<&'static str> {
             vec!["list", "address", "disabled", "comment"]
         }
         ("system/clock", "set") => vec!["time-zone-name", "time", "date", "gmt-offset"],
-        ("system/ntp/server", "set") => vec!["enabled", "broadcast", "multicast", "manycast", "vrf"],
+        ("system/ntp/server", "set") => {
+            vec!["enabled", "broadcast", "multicast", "manycast", "vrf"]
+        }
         ("system/note", "set") => vec!["note", "show-at-login", "show-at-cli-login"],
         ("system/watchdog", "set") => vec![
             "watchdog-timer",
@@ -658,7 +660,9 @@ fn parameters_for(menu: &MenuSpec, verb: &str) -> Vec<&'static str> {
             "ping-timeout",
             "automatic-supout",
         ],
-        ("system/logging", "add" | "set") => vec!["topics", "prefix", "action", "disabled", "comment"],
+        ("system/logging", "add" | "set") => {
+            vec!["topics", "prefix", "action", "disabled", "comment"]
+        }
         ("system/logging/action", "add" | "set") => vec![
             "name",
             "target",
@@ -684,7 +688,9 @@ fn parameters_for(menu: &MenuSpec, verb: &str) -> Vec<&'static str> {
             "disabled",
             "comment",
         ],
-        ("ip/dns/adlist", "add" | "set") => vec!["url", "file", "ssl-verify", "disabled", "comment"],
+        ("ip/dns/adlist", "add" | "set") => {
+            vec!["url", "file", "ssl-verify", "disabled", "comment"]
+        }
         ("ip/dns/forwarders", "add" | "set") => vec![
             "name",
             "dns-servers",
@@ -754,14 +760,9 @@ fn parameters_for(menu: &MenuSpec, verb: &str) -> Vec<&'static str> {
             "disabled",
             "comment",
         ],
-        ("interface/bonding", "add" | "set") => vec![
-            "name",
-            "slaves",
-            "mode",
-            "mtu",
-            "disabled",
-            "comment",
-        ],
+        ("interface/bonding", "add" | "set") => {
+            vec!["name", "slaves", "mode", "mtu", "disabled", "comment"]
+        }
         ("interface/vrrp", "add" | "set") => vec![
             "name",
             "interface",
@@ -775,11 +776,20 @@ fn parameters_for(menu: &MenuSpec, verb: &str) -> Vec<&'static str> {
         ("interface/macvlan", "add" | "set") => {
             vec!["name", "interface", "mode", "mtu", "disabled", "comment"]
         }
-        ("interface/veth", "add" | "set") => vec!["name", "address", "gateway", "disabled", "comment"],
+        ("interface/veth", "add" | "set") => {
+            vec!["name", "address", "gateway", "disabled", "comment"]
+        }
         ("interface/list", "add") => vec!["name", "include", "exclude", "comment"],
         ("interface/list/member", "add") => vec!["list", "interface", "comment"],
         ("interface/wireguard", "add" | "set") => {
-            vec!["name", "listen-port", "private-key", "mtu", "disabled", "comment"]
+            vec![
+                "name",
+                "listen-port",
+                "private-key",
+                "mtu",
+                "disabled",
+                "comment",
+            ]
         }
         ("interface/wireguard/peers", "add" | "set") => vec![
             "name",
@@ -931,7 +941,9 @@ fn parameters_for(menu: &MenuSpec, verb: &str) -> Vec<&'static str> {
             "one-session-per-host",
             "max-sessions",
         ],
-        ("interface/l2tp-server/l2tp-secret", "add" | "set") => vec!["address", "secret", "comment"],
+        ("interface/l2tp-server/l2tp-secret", "add" | "set") => {
+            vec!["address", "secret", "comment"]
+        }
         ("interface/sstp-server/server", "set") => vec![
             "enabled",
             "port",
@@ -966,7 +978,13 @@ fn parameters_for(menu: &MenuSpec, verb: &str) -> Vec<&'static str> {
             "disabled",
             "comment",
         ],
-        ("interface/pptp-client" | "interface/l2tp-client" | "interface/sstp-client" | "interface/ovpn-client", "add" | "set") => vec![
+        (
+            "interface/pptp-client"
+            | "interface/l2tp-client"
+            | "interface/sstp-client"
+            | "interface/ovpn-client",
+            "add" | "set",
+        ) => vec![
             "name",
             "connect-to",
             "port",
@@ -1030,8 +1048,13 @@ fn parameters_for(menu: &MenuSpec, verb: &str) -> Vec<&'static str> {
 fn values_for(menu_path: &str, key: &str, interfaces: &[String]) -> Vec<String> {
     match key {
         "interface" | "in-interface" | "out-interface" => interfaces.to_vec(),
-        "disabled" | "enabled" | "allow-remote-requests" | "add-default-route"
-        | "use-peer-dns" | "vlan-filtering" | "preemption-mode" => {
+        "disabled"
+        | "enabled"
+        | "allow-remote-requests"
+        | "add-default-route"
+        | "use-peer-dns"
+        | "vlan-filtering"
+        | "preemption-mode" => {
             vec!["yes".into(), "no".into()]
         }
         "protocol-mode" if menu_path == "interface/bridge" => {
@@ -1047,7 +1070,12 @@ fn values_for(menu_path: &str, key: &str, interfaces: &[String]) -> Vec<String> 
             "broadcast".into(),
         ],
         "mode" if menu_path == "interface/macvlan" => {
-            vec!["bridge".into(), "passthru".into(), "private".into(), "vepa".into()]
+            vec![
+                "bridge".into(),
+                "passthru".into(),
+                "private".into(),
+                "vepa".into(),
+            ]
         }
         "mode" if menu_path == "system/ntp/client" => vec!["unicast".into()],
         "kind" if menu_path == "queue/type" => vec![
@@ -1059,7 +1087,12 @@ fn values_for(menu_path: &str, key: &str, interfaces: &[String]) -> Vec<String> 
             "sfq".into(),
         ],
         "chain" if menu_path == "ip/firewall/nat" => {
-            vec!["dstnat".into(), "input".into(), "output".into(), "srcnat".into()]
+            vec![
+                "dstnat".into(),
+                "input".into(),
+                "output".into(),
+                "srcnat".into(),
+            ]
         }
         "chain" if menu_path == "ip/firewall/raw" => vec!["output".into(), "prerouting".into()],
         "chain" if menu_path == "ip/firewall/mangle" => vec![
@@ -1080,7 +1113,12 @@ fn values_for(menu_path: &str, key: &str, interfaces: &[String]) -> Vec<String> 
             "src-nat".into(),
         ],
         "action" if menu_path == "ip/firewall/raw" => {
-            vec!["accept".into(), "drop".into(), "log".into(), "notrack".into()]
+            vec![
+                "accept".into(),
+                "drop".into(),
+                "log".into(),
+                "notrack".into(),
+            ]
         }
         "action" => vec![
             "accept".into(),
@@ -1218,14 +1256,19 @@ pub fn complete_line_with_context(
         let mut stream: Vec<&str> = Vec::new();
         for (i, &tok) in before_tokens.iter().enumerate() {
             if i == 0 && (tok.starts_with('/') || tok.contains('/')) {
-                for seg in tok.trim_start_matches('/').split('/').filter(|s| !s.is_empty()) {
+                for seg in tok
+                    .trim_start_matches('/')
+                    .split('/')
+                    .filter(|s| !s.is_empty())
+                {
                     stream.push(seg);
                 }
             } else {
                 stream.push(tok);
             }
         }
-        if matches!(stream.first().copied(), Some("ping")) && (first == "/ping" || first == "ping") {
+        if matches!(stream.first().copied(), Some("ping")) && (first == "/ping" || first == "ping")
+        {
             path_parts = vec!["tool".into(), "ping".into()];
             verb = Some("run");
             for &tok in stream.iter().skip(1) {
@@ -1555,7 +1598,12 @@ impl Highlighter for RosHelper {
     ) -> Cow<'c, str> {
         if candidate.ends_with('=') {
             Cow::Owned(format!("{GREEN}{candidate}{RESET}"))
-        } else if candidate.starts_with(':') || candidate.starts_with("/export") || candidate.starts_with("/import") || candidate.starts_with("/ping") || candidate.starts_with("/traceroute") {
+        } else if candidate.starts_with(':')
+            || candidate.starts_with("/export")
+            || candidate.starts_with("/import")
+            || candidate.starts_with("/ping")
+            || candidate.starts_with("/traceroute")
+        {
             Cow::Owned(format!("{YELLOW_BOLD}{candidate}{RESET}"))
         } else if matches!(
             candidate,
@@ -1709,7 +1757,10 @@ pub fn run_interactive_session<S: CliSession>(session: &mut S) -> io::Result<()>
                         .status()
                     {
                         Ok(_) => {}
-                        Err(err) => writeln!(stdout, "{RED_BOLD}error:{RESET} failed to run {program}: {err}")?,
+                        Err(err) => writeln!(
+                            stdout,
+                            "{RED_BOLD}error:{RESET} failed to run {program}: {err}"
+                        )?,
                     }
                     continue;
                 }
@@ -1853,8 +1904,7 @@ mod tests {
         assert_eq!(vals, vec!["ether1".to_string(), "ether2".to_string()]);
 
         // Firewall NAT chain/action value completion
-        let (_, chains) =
-            complete_line_with_context("/ip/firewall/nat add chain=s", &[], &ifaces);
+        let (_, chains) = complete_line_with_context("/ip/firewall/nat add chain=s", &[], &ifaces);
         assert_eq!(chains, vec!["srcnat".to_string()]);
         let (_, actions) =
             complete_line_with_context("/ip/firewall/nat add action=m", &[], &ifaces);

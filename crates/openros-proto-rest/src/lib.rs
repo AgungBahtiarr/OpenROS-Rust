@@ -373,7 +373,10 @@ fn handle_captive_portal_http<B: SystemBackend>(
                     }
                     rec.insert("server".into(), server_name.clone());
                     rec.insert("login-by".into(), login_by);
-                    rec.insert("radius".into(), if via_radius { "yes" } else { "no" }.into());
+                    rec.insert(
+                        "radius".into(),
+                        if via_radius { "yes" } else { "no" }.into(),
+                    );
                     rec.insert(
                         "started-epoch".into(),
                         openros_engine::hotspot::now_epoch().to_string(),
@@ -554,11 +557,8 @@ fn authorize_rest_request<B: SystemBackend>(
     // Browser XHR/fetch requests from WebFig and UserMan send `X-OpenROS-Request: 1`.
     // Suppress `WWW-Authenticate: Basic` on 401 for those requests so browsers do not
     // display a competing native Basic Auth popup over the HTML login form.
-    let suppress_basic_prompt = req
-        .headers
-        .get("x-openros-request")
-        .map(String::as_str)
-        == Some("1");
+    let suppress_basic_prompt =
+        req.headers.get("x-openros-request").map(String::as_str) == Some("1");
     let unauth = || {
         if suppress_basic_prompt {
             HttpResponse::unauthorized_no_prompt()
@@ -729,7 +729,8 @@ pub fn handle_http_request<B: SystemBackend>(
         let iface_json: Vec<JsonValue> = ifaces
             .into_iter()
             .map(|i| {
-                let (rx_b, rx_p, tx_b, tx_p) = counters.get(&i.name).copied().unwrap_or((0, 0, 0, 0));
+                let (rx_b, rx_p, tx_b, tx_p) =
+                    counters.get(&i.name).copied().unwrap_or((0, 0, 0, 0));
                 json!({
                     "name": i.name,
                     "type": i.kind,
@@ -833,18 +834,33 @@ pub fn handle_http_request<B: SystemBackend>(
         let rows = guard.backend().list_generic("container/list");
         let Some(row) = rows
             .iter()
-            .find(|r| r.get(".id").map(String::as_str) == Some(target_id) || r.get("name").map(String::as_str) == Some(target_id))
+            .find(|r| {
+                r.get(".id").map(String::as_str) == Some(target_id)
+                    || r.get("name").map(String::as_str) == Some(target_id)
+            })
             .cloned()
         else {
-            return HttpResponse::json(404, "Not Found", &json!({"error": 404, "message": "container not found"}));
+            return HttpResponse::json(
+                404,
+                "Not Found",
+                &json!({"error": 404, "message": "container not found"}),
+            );
         };
         let raw_id = row.get(".id").cloned().unwrap_or_default();
-        let name = row.get("name").cloned().unwrap_or_else(|| "container1".into());
+        let name = row
+            .get("name")
+            .cloned()
+            .unwrap_or_else(|| "container1".into());
         let root_dir = openros_engine::container::resolve_root_dir(
             &name,
             row.get("root-dir").map(String::as_str).unwrap_or(""),
         );
-        let cfg_row = guard.backend().list_generic("container/config").into_iter().next().unwrap_or_default();
+        let cfg_row = guard
+            .backend()
+            .list_generic("container/config")
+            .into_iter()
+            .next()
+            .unwrap_or_default();
         // [I-03] Load matching container/envs and container/mounts (same as WinBox path)
         let envlist_name = row.get("envlist").map(String::as_str).unwrap_or("").trim();
         let envs: Vec<(String, String)> = if !envlist_name.is_empty() {
@@ -864,7 +880,12 @@ pub fn handle_http_request<B: SystemBackend>(
         };
         let mount_names: Vec<&str> = row
             .get("mounts")
-            .map(|s| s.split(',').map(str::trim).filter(|m| !m.is_empty()).collect())
+            .map(|s| {
+                s.split(',')
+                    .map(str::trim)
+                    .filter(|m| !m.is_empty())
+                    .collect()
+            })
             .unwrap_or_default();
         let mounts: Vec<(String, String, bool)> = if !mount_names.is_empty() {
             guard
@@ -1000,11 +1021,7 @@ pub fn handle_http_request<B: SystemBackend>(
                 &guard.backend().snapshot().generic_tables,
                 live,
             );
-            return HttpResponse::json(
-                200,
-                "OK",
-                &json!({"ok": true, "tracking": refreshed}),
-            );
+            return HttpResponse::json(200, "OK", &json!({"ok": true, "tracking": refreshed}));
         }
     }
 
@@ -1092,11 +1109,9 @@ pub fn handle_http_request<B: SystemBackend>(
             )
         };
         let cfg = openros_routing::routing_config_from_tables(&tables);
-        let rendered = openros_routing::render_bird_config(
-            &cfg,
-            Some(openros_routing::BIRD_CUSTOM_CONF_PATH),
-        )
-        .unwrap_or_else(|e| format!("# render error: {e}\n"));
+        let rendered =
+            openros_routing::render_bird_config(&cfg, Some(openros_routing::BIRD_CUSTOM_CONF_PATH))
+                .unwrap_or_else(|e| format!("# render error: {e}\n"));
         let active_conf = if live {
             std::fs::read_to_string(openros_routing::BIRD_CONF_PATH).unwrap_or(rendered)
         } else {
@@ -1215,7 +1230,10 @@ pub fn handle_http_request<B: SystemBackend>(
         let res = if live {
             openros_routing::save_and_reload_bird_custom(content, &tables)
         } else {
-            Ok(format!("Validated {} bytes custom BIRD 3 config (mock)", content.len()))
+            Ok(format!(
+                "Validated {} bytes custom BIRD 3 config (mock)",
+                content.len()
+            ))
         };
         return match res {
             Ok(msg) => HttpResponse::json(200, "OK", &json!({"ok": true, "message": msg})),
@@ -1350,7 +1368,11 @@ pub fn handle_http_request<B: SystemBackend>(
                 .into_iter()
                 .filter_map(|r| Some((r.get("name")?.clone(), r.get("ranges")?.clone())))
                 .collect();
-            (g.files_dir() == std::path::Path::new("/rw/files"), profs, pools)
+            (
+                g.files_dir() == std::path::Path::new("/rw/files"),
+                profs,
+                pools,
+            )
         };
         return match openros_firewall::cgnat::apply_cgnat_pba(&profiles, &pools, live) {
             Ok(nft) => HttpResponse::json(
@@ -1370,10 +1392,17 @@ pub fn handle_http_request<B: SystemBackend>(
                 &json!({"error": 400, "message": "expected JSON {\"public_ip\":\"...\",\"port\":1234}"}),
             );
         };
-        let pub_s = val.get("public_ip").and_then(|v| v.as_str()).unwrap_or("").trim();
+        let pub_s = val
+            .get("public_ip")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim();
         let port = val
             .get("port")
-            .and_then(|v| v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse().ok())))
+            .and_then(|v| {
+                v.as_u64()
+                    .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
+            })
             .unwrap_or(0) as u16;
         let Ok(pub_ip) = pub_s.parse::<std::net::Ipv4Addr>() else {
             return HttpResponse::json(
@@ -1502,7 +1531,11 @@ pub fn handle_http_request<B: SystemBackend>(
 
     // Accel-PPP (BRAS PPPoE Server) live status & actions
     if menu_path == "ppp/accel/status" && req.method == "GET" {
-        let snap = engine.lock().expect("engine mutex poisoned").backend().snapshot();
+        let snap = engine
+            .lock()
+            .expect("engine mutex poisoned")
+            .backend()
+            .snapshot();
         let st = openros_engine::accel_ppp::collect_status(&snap);
         let sessions = openros_engine::accel_ppp::list_accel_sessions();
         return HttpResponse::json(
@@ -1624,7 +1657,11 @@ pub fn handle_http_request<B: SystemBackend>(
 
     // IP -> Hotspot live hosts, Reset HTML, & 1-step WebFig Hotspot Setup
     if menu_path == "ip/hotspot/hosts" && req.method == "GET" {
-        let snap = engine.lock().expect("engine mutex poisoned").backend().snapshot();
+        let snap = engine
+            .lock()
+            .expect("engine mutex poisoned")
+            .backend()
+            .snapshot();
         let hosts = openros_engine::hotspot::list_live_hosts(&snap.generic_tables);
         return HttpResponse::json(200, "OK", &json!(hosts));
     }
@@ -1659,7 +1696,11 @@ pub fn handle_http_request<B: SystemBackend>(
             .cloned()
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "10.5.50.1/24".into());
-        let local_ip = local_cidr.split('/').next().unwrap_or("10.5.50.1").to_string();
+        let local_ip = local_cidr
+            .split('/')
+            .next()
+            .unwrap_or("10.5.50.1")
+            .to_string();
         let pool_ranges = fields
             .get("address_pool")
             .cloned()
@@ -1844,7 +1885,10 @@ pub fn handle_http_request<B: SystemBackend>(
                     .unwrap_or_default();
                 let fe = guard.backend().list_generic("tool/proxy-lb/frontend");
                 let be = guard.backend().list_generic("tool/proxy-lb/backend");
-                (path, openros_engine::proxy_lb::render_haproxy_cfg(&s, &fe, &be))
+                (
+                    path,
+                    openros_engine::proxy_lb::render_haproxy_cfg(&s, &fe, &be),
+                )
             };
             let content = std::fs::read_to_string(&cfg_path).unwrap_or(rendered);
             return HttpResponse::json(
@@ -2429,10 +2473,7 @@ impl Drop for ChildKillGuard {
     }
 }
 
-async fn write_http_chunk<S: AsyncWriteExt + Unpin>(
-    stream: &mut S,
-    data: &[u8],
-) -> io::Result<()> {
+async fn write_http_chunk<S: AsyncWriteExt + Unpin>(stream: &mut S, data: &[u8]) -> io::Result<()> {
     if data.is_empty() {
         return Ok(());
     }
@@ -2489,9 +2530,7 @@ async fn handle_streaming_exec<B: SystemBackend, S: AsyncWriteExt + Unpin>(
         let g = engine.lock().expect("engine mutex poisoned");
         g.backend().backend_name() == "mock"
     };
-    if !is_mock
-        && let Some((program, args)) = openros_cli::parse_streaming_command(&cmd, &[])
-    {
+    if !is_mock && let Some((program, args)) = openros_cli::parse_streaming_command(&cmd, &[]) {
         use std::io::Read;
         use std::process::{Command, Stdio};
 
@@ -2659,7 +2698,13 @@ fn curl_json(url: &str, post_body: Option<&[u8]>) -> Result<JsonValue, String> {
     use std::process::{Command, Stdio};
 
     let mut cmd = Command::new("curl");
-    cmd.args(["-fsSL", "--max-time", "25", "-A", "OpenROS-Rust-Security/1.0"]);
+    cmd.args([
+        "-fsSL",
+        "--max-time",
+        "25",
+        "-A",
+        "OpenROS-Rust-Security/1.0",
+    ]);
     if post_body.is_some() {
         cmd.args([
             "-X",
@@ -2799,10 +2844,7 @@ fn run_live_cve_kev_scan() -> JsonValue {
                     .collect()
             })
             .unwrap_or_default();
-        let primary_cve = aliases
-            .first()
-            .cloned()
-            .unwrap_or_else(|| vid.clone());
+        let primary_cve = aliases.first().cloned().unwrap_or_else(|| vid.clone());
         let cname = comp.get("name").and_then(|s| s.as_str()).unwrap_or("");
         let cver = comp.get("version").and_then(|s| s.as_str()).unwrap_or("");
         if !seen.insert((cname.to_string(), cver.to_string(), primary_cve.clone())) {
@@ -3052,10 +3094,8 @@ mod tests {
     #[test]
     fn rest_proxy_lb_structured_crud_and_raw_config() {
         let mut eng = Engine::new(MockBackend::new());
-        let tmp_dir = std::env::temp_dir().join(format!(
-            "openros-proxylb-rest-test-{}",
-            std::process::id()
-        ));
+        let tmp_dir =
+            std::env::temp_dir().join(format!("openros-proxylb-rest-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp_dir);
         eng.set_files_dir(tmp_dir.clone());
         let engine = Arc::new(Mutex::new(eng));
@@ -3113,10 +3153,8 @@ mod tests {
     #[test]
     fn rest_hybrid_bird3_bgp_and_frr_mpls_status() {
         let mut eng = Engine::new(MockBackend::new());
-        let tmp_dir = std::env::temp_dir().join(format!(
-            "openros-routing-rest-test-{}",
-            std::process::id()
-        ));
+        let tmp_dir =
+            std::env::temp_dir().join(format!("openros-routing-rest-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp_dir);
         eng.set_files_dir(tmp_dir.clone());
         let engine = Arc::new(Mutex::new(eng));
@@ -3162,7 +3200,9 @@ mod tests {
         let resp_bird = handle_http_request(&req_bird, &engine, &auth);
         assert_eq!(resp_bird.status, 200);
         let bird_body = String::from_utf8_lossy(&resp_bird.body);
-        assert!(bird_body.contains("protocol bgp bgp_isp_up") && bird_body.contains("local as 65001;"));
+        assert!(
+            bird_body.contains("protocol bgp bgp_isp_up") && bird_body.contains("local as 65001;")
+        );
 
         // 3. GET /rest/routing/frr/status renders FRR MPLS LDP config without router bgp
         let req_frr = HttpRequest {
@@ -3193,10 +3233,8 @@ mod tests {
     #[test]
     fn rest_user_manager_full_flow_and_status() {
         let mut eng = Engine::new(MockBackend::new());
-        let tmp_dir = std::env::temp_dir().join(format!(
-            "openros-userman-rest-test-{}",
-            std::process::id()
-        ));
+        let tmp_dir =
+            std::env::temp_dir().join(format!("openros-userman-rest-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp_dir);
         eng.set_files_dir(tmp_dir.clone());
         let engine = Arc::new(Mutex::new(eng));
@@ -3262,10 +3300,8 @@ mod tests {
     #[test]
     fn rest_hotspot_setup_and_captive_portal_login_logout() {
         let mut eng = Engine::new(MockBackend::new());
-        let tmp_dir = std::env::temp_dir().join(format!(
-            "openros-hotspot-rest-test-{}",
-            std::process::id()
-        ));
+        let tmp_dir =
+            std::env::temp_dir().join(format!("openros-hotspot-rest-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp_dir);
         eng.set_files_dir(tmp_dir.clone());
         let engine = Arc::new(Mutex::new(eng));

@@ -245,10 +245,7 @@ impl ConntrackSettings {
             upd("tcp-last-ack-timeout", &mut s.tcp_last_ack_timeout);
             upd("tcp-time-wait-timeout", &mut s.tcp_time_wait_timeout);
             upd("tcp-close-timeout", &mut s.tcp_close_timeout);
-            upd(
-                "tcp-max-retrans-timeout",
-                &mut s.tcp_max_retrans_timeout,
-            );
+            upd("tcp-max-retrans-timeout", &mut s.tcp_max_retrans_timeout);
             upd("tcp-unacked-timeout", &mut s.tcp_unacked_timeout);
             upd("udp-timeout", &mut s.udp_timeout);
             upd("udp-stream-timeout", &mut s.udp_stream_timeout);
@@ -279,7 +276,12 @@ impl ConntrackSettings {
         );
         m.insert(
             "liberal-tcp-tracking".into(),
-            if self.liberal_tcp_tracking { "yes" } else { "no" }.into(),
+            if self.liberal_tcp_tracking {
+                "yes"
+            } else {
+                "no"
+            }
+            .into(),
         );
         m.insert(
             "tcp-syn-sent-timeout".into(),
@@ -348,7 +350,10 @@ impl ConntrackSettings {
     /// Return a printable/JSON view including live kernel counters (`max-entries`, `total-entries`, etc.).
     pub fn to_live_row(&self) -> BTreeMap<String, String> {
         let mut m = self.to_row();
-        m.insert("active".into(), if self.enabled == "no" { "no" } else { "yes" }.into());
+        m.insert(
+            "active".into(),
+            if self.enabled == "no" { "no" } else { "yes" }.into(),
+        );
         m.insert("max-entries".into(), self.max_entries.to_string());
         m.insert("total-entries".into(), self.total_entries.to_string());
         m.insert(
@@ -408,13 +413,19 @@ pub fn apply_conntrack_settings(s: &ConntrackSettings) {
         s.tcp_close_wait_timeout,
     );
     write_sysctl_u32("nf_conntrack_tcp_timeout_last_ack", s.tcp_last_ack_timeout);
-    write_sysctl_u32("nf_conntrack_tcp_timeout_time_wait", s.tcp_time_wait_timeout);
+    write_sysctl_u32(
+        "nf_conntrack_tcp_timeout_time_wait",
+        s.tcp_time_wait_timeout,
+    );
     write_sysctl_u32("nf_conntrack_tcp_timeout_close", s.tcp_close_timeout);
     write_sysctl_u32(
         "nf_conntrack_tcp_timeout_max_retrans",
         s.tcp_max_retrans_timeout,
     );
-    write_sysctl_u32("nf_conntrack_tcp_timeout_unacknowledged", s.tcp_unacked_timeout);
+    write_sysctl_u32(
+        "nf_conntrack_tcp_timeout_unacknowledged",
+        s.tcp_unacked_timeout,
+    );
     write_sysctl_u32("nf_conntrack_udp_timeout", s.udp_timeout);
     write_sysctl_u32("nf_conntrack_udp_timeout_stream", s.udp_stream_timeout);
     write_sysctl_u32("nf_conntrack_icmp_timeout", s.icmp_timeout);
@@ -479,8 +490,14 @@ mod tests {
         assert_eq!(recommended_conntrack_max_from_mem_kib(512 * 1024), 131_072);
         assert_eq!(recommended_conntrack_max_from_mem_kib(1024 * 1024), 262_144);
         assert_eq!(recommended_conntrack_max_from_mem_kib(2048 * 1024), 524_288);
-        assert_eq!(recommended_conntrack_max_from_mem_kib(4096 * 1024), 1_048_576);
-        assert_eq!(recommended_conntrack_max_from_mem_kib(8192 * 1024), 2_097_152);
+        assert_eq!(
+            recommended_conntrack_max_from_mem_kib(4096 * 1024),
+            1_048_576
+        );
+        assert_eq!(
+            recommended_conntrack_max_from_mem_kib(8192 * 1024),
+            2_097_152
+        );
         assert_eq!(
             recommended_conntrack_max_from_mem_kib(16_384 * 1024),
             4_194_304

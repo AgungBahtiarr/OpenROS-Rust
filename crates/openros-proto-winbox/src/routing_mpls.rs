@@ -75,9 +75,9 @@ fn find_row_by_obj_id<'a>(
     rows: &'a [BTreeMap<String, String>],
     id: u32,
 ) -> Option<&'a BTreeMap<String, String>> {
-    rows.iter().enumerate().find_map(|(i, r)| {
-        (row_obj_id(r, i) == id).then_some(r)
-    })
+    rows.iter()
+        .enumerate()
+        .find_map(|(i, r)| (row_obj_id(r, i) == id).then_some(r))
 }
 
 fn parse_yes(row: &BTreeMap<String, String>, key: &str, default: bool) -> bool {
@@ -239,7 +239,10 @@ pub(crate) fn handle_bgp_instances<B: SystemBackend>(
                 .expect("engine mutex poisoned")
                 .backend()
                 .list_generic(BGP_INSTANCES);
-            let Some((i, r)) = rows.iter().enumerate().find(|(i, r)| row_obj_id(r, *i) == id)
+            let Some((i, r)) = rows
+                .iter()
+                .enumerate()
+                .find(|(i, r)| row_obj_id(r, *i) == id)
             else {
                 return error_reply(msg, ERR_NO_ITEM, "BGP instance not found");
             };
@@ -409,7 +412,16 @@ pub(crate) fn handle_bgp_templates<B: SystemBackend>(
             let mut o = M2Message::new();
             let raw = row_obj_id(r, i);
             let name = r.get("name").map(String::as_str).unwrap_or("template1");
-            o.add_u32(STD_ID, if name == "default" { 1 } else if raw == 1 { 2 } else { raw });
+            o.add_u32(
+                STD_ID,
+                if name == "default" {
+                    1
+                } else if raw == 1 {
+                    2
+                } else {
+                    raw
+                },
+            );
             o.add_string(STD_NAME, name);
             o.add_u32(0x2C3005, parse_u32(r, "as", 65530));
             o.add_u32(0x2C200E, parse_u32(r, "afi", 1));
@@ -607,67 +619,66 @@ pub(crate) fn handle_bgp_connections<B: SystemBackend>(
     cmd: u32,
     engine: &Arc<Mutex<Engine<B>>>,
 ) -> M2Message {
-    let encode = |r: &BTreeMap<String, String>,
-                  idx: usize,
-                  instances: &[BTreeMap<String, String>]| {
-        let mut o = M2Message::new();
-        o.add_u32(STD_ID, row_obj_id(r, idx));
-        o.add_string(
-            STD_NAME,
-            r.get("name").map(String::as_str).unwrap_or("bgp1"),
-        );
-        if let Some(iname) = r.get("instance").filter(|s| !s.is_empty())
-            && let Some((ii, ir)) = instances
-                .iter()
-                .enumerate()
-                .find(|(_, x)| x.get("name").map(String::as_str) == Some(iname.as_str()))
-        {
-            o.add_u32(0x2C220A, row_obj_id(ir, ii));
-        }
-        let local_as = parse_u32(r, "local-as", parse_u32(r, "as", 0));
-        if local_as > 0 {
-            o.add_u32(0x2C3005, local_as);
-        }
-        let remote_as = parse_u32(r, "remote-as", parse_u32(r, "remote.as", 0));
-        if remote_as > 0 {
-            o.add_u32(0x2C2011, remote_as);
-        }
-        o.add_u32(0x2C200E, parse_u32(r, "afi", 1)); // ipv4
-        if let Some(rid) = r.get("router-id").and_then(|s| Ipv4Addr::from_str(s).ok()) {
-            o.add_u32(0x2C3004, ipv4_to_le_u32(rid));
-        }
-        if let Some(ra) = r
-            .get("remote-address")
-            .or_else(|| r.get("remote.address"))
-            .filter(|s| !s.is_empty())
-        {
-            o.add_msg(0x2C2202, encode_addr_submsg(ra));
-        }
-        o.add_u32(0x2C2209, parse_u32(r, "remote-port", 179));
-        if let Some(la) = r.get("local-address").filter(|s| !s.is_empty()) {
-            o.add_msg(0x2C2201, encode_addr_submsg(la));
-        }
-        o.add_u32(0x2C2206, parse_u32(r, "local-role", 0));
-        o.add_bool(0x2C201E, parse_yes(r, "multihop", false));
-        o.add_bool(0x2C2204, parse_yes(r, "connect", true));
-        o.add_bool(0x2C2205, parse_yes(r, "listen", true));
-        o.add_bool(0x2C201F, parse_yes(r, "use-bfd", false));
-        o.add_u32(0x2C2016, parse_u32(r, "hold-time", 180));
-        o.add_u32(0x2C2015, parse_u32(r, "keepalive-time", 60));
-        o.add_u32(0x2C2006, parse_u32(r, "routing-table-id", 1));
-        o.add_u32(0x2C3001, parse_u32(r, "vrf-id", 1));
-        if let Some(f) = r.get("input-filter").filter(|s| !s.is_empty()) {
-            o.add_string(0x2C202A, f);
-        }
-        if let Some(f) = r.get("output-filter").filter(|s| !s.is_empty()) {
-            o.add_string(0x2C2019, f);
-        }
-        o.add_bool(STD_DISABLED, parse_yes(r, "disabled", false));
-        if let Some(c) = r.get("comment").filter(|s| !s.is_empty()) {
-            o.add_string(STD_COMMENT, c);
-        }
-        o
-    };
+    let encode =
+        |r: &BTreeMap<String, String>, idx: usize, instances: &[BTreeMap<String, String>]| {
+            let mut o = M2Message::new();
+            o.add_u32(STD_ID, row_obj_id(r, idx));
+            o.add_string(
+                STD_NAME,
+                r.get("name").map(String::as_str).unwrap_or("bgp1"),
+            );
+            if let Some(iname) = r.get("instance").filter(|s| !s.is_empty())
+                && let Some((ii, ir)) = instances
+                    .iter()
+                    .enumerate()
+                    .find(|(_, x)| x.get("name").map(String::as_str) == Some(iname.as_str()))
+            {
+                o.add_u32(0x2C220A, row_obj_id(ir, ii));
+            }
+            let local_as = parse_u32(r, "local-as", parse_u32(r, "as", 0));
+            if local_as > 0 {
+                o.add_u32(0x2C3005, local_as);
+            }
+            let remote_as = parse_u32(r, "remote-as", parse_u32(r, "remote.as", 0));
+            if remote_as > 0 {
+                o.add_u32(0x2C2011, remote_as);
+            }
+            o.add_u32(0x2C200E, parse_u32(r, "afi", 1)); // ipv4
+            if let Some(rid) = r.get("router-id").and_then(|s| Ipv4Addr::from_str(s).ok()) {
+                o.add_u32(0x2C3004, ipv4_to_le_u32(rid));
+            }
+            if let Some(ra) = r
+                .get("remote-address")
+                .or_else(|| r.get("remote.address"))
+                .filter(|s| !s.is_empty())
+            {
+                o.add_msg(0x2C2202, encode_addr_submsg(ra));
+            }
+            o.add_u32(0x2C2209, parse_u32(r, "remote-port", 179));
+            if let Some(la) = r.get("local-address").filter(|s| !s.is_empty()) {
+                o.add_msg(0x2C2201, encode_addr_submsg(la));
+            }
+            o.add_u32(0x2C2206, parse_u32(r, "local-role", 0));
+            o.add_bool(0x2C201E, parse_yes(r, "multihop", false));
+            o.add_bool(0x2C2204, parse_yes(r, "connect", true));
+            o.add_bool(0x2C2205, parse_yes(r, "listen", true));
+            o.add_bool(0x2C201F, parse_yes(r, "use-bfd", false));
+            o.add_u32(0x2C2016, parse_u32(r, "hold-time", 180));
+            o.add_u32(0x2C2015, parse_u32(r, "keepalive-time", 60));
+            o.add_u32(0x2C2006, parse_u32(r, "routing-table-id", 1));
+            o.add_u32(0x2C3001, parse_u32(r, "vrf-id", 1));
+            if let Some(f) = r.get("input-filter").filter(|s| !s.is_empty()) {
+                o.add_string(0x2C202A, f);
+            }
+            if let Some(f) = r.get("output-filter").filter(|s| !s.is_empty()) {
+                o.add_string(0x2C2019, f);
+            }
+            o.add_bool(STD_DISABLED, parse_yes(r, "disabled", false));
+            if let Some(c) = r.get("comment").filter(|s| !s.is_empty()) {
+                o.add_string(STD_COMMENT, c);
+            }
+            o
+        };
 
     match cmd {
         STD_NEXT if msg.get_u32(STD_CURSOR).is_some() => base_reply(msg),
@@ -698,7 +709,10 @@ pub(crate) fn handle_bgp_connections<B: SystemBackend>(
                     g.backend().list_generic(BGP_INSTANCES),
                 )
             };
-            let Some((i, r)) = rows.iter().enumerate().find(|(i, r)| row_obj_id(r, *i) == id)
+            let Some((i, r)) = rows
+                .iter()
+                .enumerate()
+                .find(|(i, r)| row_obj_id(r, *i) == id)
             else {
                 return error_reply(msg, ERR_NO_ITEM, "BGP connection not found");
             };
@@ -975,7 +989,9 @@ pub(crate) fn handle_bgp_vpn<B: SystemBackend>(
         o.add_u32(0x2C2C12, parse_u32(r, "instance-id", 0));
         o.add_string(
             0x2C2C04,
-            r.get("route-distinguisher").map(String::as_str).unwrap_or(""),
+            r.get("route-distinguisher")
+                .map(String::as_str)
+                .unwrap_or(""),
         );
         o.add_u32(0x2C2C03, parse_u32(r, "vrf-id", 1));
         o.add_u32(0x2C2C07, parse_u32(r, "label-allocation-policy", 0));
@@ -1010,7 +1026,10 @@ pub(crate) fn handle_bgp_vpn<B: SystemBackend>(
                 "route-distinguisher".into(),
                 msg.get_text(0x2C2C04).unwrap_or_default(),
             );
-            row.insert("vrf-id".into(), msg.get_u32(0x2C2C03).unwrap_or(1).to_string());
+            row.insert(
+                "vrf-id".into(),
+                msg.get_u32(0x2C2C03).unwrap_or(1).to_string(),
+            );
             row.insert(
                 "label-allocation-policy".into(),
                 msg.get_u32(0x2C2C07).unwrap_or(0).to_string(),
@@ -1133,7 +1152,10 @@ pub(crate) fn handle_routing_filter_rules<B: SystemBackend>(
                 .expect("engine mutex poisoned")
                 .backend()
                 .list_generic(FILTER_RULES);
-            let Some((i, r)) = rows.iter().enumerate().find(|(i, r)| row_obj_id(r, *i) == id)
+            let Some((i, r)) = rows
+                .iter()
+                .enumerate()
+                .find(|(i, r)| row_obj_id(r, *i) == id)
             else {
                 return error_reply(msg, ERR_NO_ITEM, "Routing filter rule not found");
             };
@@ -1148,9 +1170,7 @@ pub(crate) fn handle_routing_filter_rules<B: SystemBackend>(
                 "chain".into(),
                 msg.get_text(0x2C5101).unwrap_or_else(|| "default".into()),
             );
-            let rule = msg
-                .get_text(0x2C5102)
-                .unwrap_or_else(|| "accept;".into());
+            let rule = msg.get_text(0x2C5102).unwrap_or_else(|| "accept;".into());
             let action = if rule.contains("reject") {
                 "reject"
             } else {
@@ -1299,7 +1319,10 @@ pub(crate) fn handle_mpls_ldp_instances<B: SystemBackend>(
                 .expect("engine mutex poisoned")
                 .backend()
                 .list_generic(MPLS_LDP);
-            let Some((i, r)) = rows.iter().enumerate().find(|(i, r)| row_obj_id(r, *i) == id)
+            let Some((i, r)) = rows
+                .iter()
+                .enumerate()
+                .find(|(i, r)| row_obj_id(r, *i) == id)
             else {
                 return error_reply(msg, ERR_NO_ITEM, "LDP instance not found");
             };
@@ -1353,7 +1376,10 @@ pub(crate) fn handle_mpls_ldp_instances<B: SystemBackend>(
             if let Some(ta) = decode_multi_addrs(msg, 0x2C9002) {
                 row.insert("transport-addresses".into(), ta);
             }
-            row.insert("vrf-id".into(), msg.get_u32(0x2C900B).unwrap_or(1).to_string());
+            row.insert(
+                "vrf-id".into(),
+                msg.get_u32(0x2C900B).unwrap_or(1).to_string(),
+            );
             row.insert("afi".into(), msg.get_u32(0x2C900C).unwrap_or(1).to_string());
             row.insert(
                 "preferred-afi".into(),
@@ -1468,29 +1494,28 @@ pub(crate) fn handle_mpls_ldp_interfaces<B: SystemBackend>(
     cmd: u32,
     engine: &Arc<Mutex<Engine<B>>>,
 ) -> M2Message {
-    let encode = |r: &BTreeMap<String, String>,
-                  idx: usize,
-                  ifaces: &[openros_sys::InterfaceRecord]| {
-        let mut o = M2Message::new();
-        o.add_u32(STD_ID, row_obj_id(r, idx));
-        let ifname = r.get("interface").map(String::as_str).unwrap_or("ether1");
-        o.add_u32(0x2C9101, iface_id_from_name(ifname, ifaces));
-        o.add_u32(0x2C9102, parse_u32(r, "hello-interval", 5));
-        o.add_u32(0x2C9103, parse_u32(r, "hold-time", 15));
-        if let Some(ta) = r.get("transport-addresses").filter(|s| !s.is_empty()) {
-            let msgs = encode_multi_addrs(ta);
-            if !msgs.is_empty() {
-                o.add_msg_array(0x2C9104, msgs);
+    let encode =
+        |r: &BTreeMap<String, String>, idx: usize, ifaces: &[openros_sys::InterfaceRecord]| {
+            let mut o = M2Message::new();
+            o.add_u32(STD_ID, row_obj_id(r, idx));
+            let ifname = r.get("interface").map(String::as_str).unwrap_or("ether1");
+            o.add_u32(0x2C9101, iface_id_from_name(ifname, ifaces));
+            o.add_u32(0x2C9102, parse_u32(r, "hello-interval", 5));
+            o.add_u32(0x2C9103, parse_u32(r, "hold-time", 15));
+            if let Some(ta) = r.get("transport-addresses").filter(|s| !s.is_empty()) {
+                let msgs = encode_multi_addrs(ta);
+                if !msgs.is_empty() {
+                    o.add_msg_array(0x2C9104, msgs);
+                }
             }
-        }
-        o.add_bool(0x2C9105, parse_yes(r, "accept-dynamic-neighbors", true));
-        o.add_u32(0x2C9106, parse_u32(r, "afi", 1));
-        o.add_bool(STD_DISABLED, parse_yes(r, "disabled", false));
-        if let Some(c) = r.get("comment").filter(|s| !s.is_empty()) {
-            o.add_string(STD_COMMENT, c);
-        }
-        o
-    };
+            o.add_bool(0x2C9105, parse_yes(r, "accept-dynamic-neighbors", true));
+            o.add_u32(0x2C9106, parse_u32(r, "afi", 1));
+            o.add_bool(STD_DISABLED, parse_yes(r, "disabled", false));
+            if let Some(c) = r.get("comment").filter(|s| !s.is_empty()) {
+                o.add_string(STD_COMMENT, c);
+            }
+            o
+        };
 
     match cmd {
         STD_NEXT if msg.get_u32(STD_CURSOR).is_some() => base_reply(msg),
@@ -1521,7 +1546,10 @@ pub(crate) fn handle_mpls_ldp_interfaces<B: SystemBackend>(
                     g.backend().list_interfaces(),
                 )
             };
-            let Some((i, r)) = rows.iter().enumerate().find(|(i, r)| row_obj_id(r, *i) == id)
+            let Some((i, r)) = rows
+                .iter()
+                .enumerate()
+                .find(|(i, r)| row_obj_id(r, *i) == id)
             else {
                 return error_reply(msg, ERR_NO_ITEM, "LDP interface not found");
             };
@@ -1646,10 +1674,7 @@ pub(crate) fn handle_mpls_ldp_neighbors<B: SystemBackend>(
         STD_LIST => {
             let (rows, live) = {
                 let g = engine.lock().expect("engine mutex poisoned");
-                (
-                    g.backend().list_generic(MPLS_LDP_NEIGH),
-                    is_live_router(&g),
-                )
+                (g.backend().list_generic(MPLS_LDP_NEIGH), is_live_router(&g))
             };
             let mut objs = Vec::new();
             for (i, r) in rows.iter().enumerate() {
@@ -1788,7 +1813,10 @@ pub(crate) fn handle_mpls_ldp_filters<B: SystemBackend>(
         STD_ADD => {
             let mut g = engine.lock().expect("engine mutex poisoned");
             let mut row = BTreeMap::new();
-            row.insert("vrf-id".into(), msg.get_u32(0x2C9501).unwrap_or(1).to_string());
+            row.insert(
+                "vrf-id".into(),
+                msg.get_u32(0x2C9501).unwrap_or(1).to_string(),
+            );
             if let Some(p) = msg.get_msg(0x2C9502).and_then(decode_addr_submsg) {
                 row.insert("prefix".into(), p);
             }
@@ -1872,7 +1900,8 @@ pub(crate) fn handle_mpls_interfaces<B: SystemBackend>(
     cmd: u32,
     engine: &Arc<Mutex<Engine<B>>>,
 ) -> M2Message {
-    let encode_all = |rows: &[BTreeMap<String, String>], ifaces: &[openros_sys::InterfaceRecord]| {
+    let encode_all = |rows: &[BTreeMap<String, String>],
+                      ifaces: &[openros_sys::InterfaceRecord]| {
         let mut objs = Vec::new();
         if !rows
             .iter()
@@ -2057,20 +2086,32 @@ pub(crate) fn handle_mpls_mappings<B: SystemBackend>(
             let mut g = engine.lock().expect("engine mutex poisoned");
             let mut row = BTreeMap::new();
             if remote {
-                row.insert("vrf-id".into(), msg.get_u32(0x2C9301).unwrap_or(1).to_string());
+                row.insert(
+                    "vrf-id".into(),
+                    msg.get_u32(0x2C9301).unwrap_or(1).to_string(),
+                );
                 if let Some(d) = msg.get_msg(0x2C9302).and_then(decode_addr_submsg) {
                     row.insert("dst-address".into(), d);
                 }
                 if let Some(n) = msg.get_msg(0x2C9303).and_then(decode_addr_submsg) {
                     row.insert("nexthop".into(), n);
                 }
-                row.insert("label".into(), msg.get_u32(0x2C9304).unwrap_or(16).to_string());
+                row.insert(
+                    "label".into(),
+                    msg.get_u32(0x2C9304).unwrap_or(16).to_string(),
+                );
             } else {
-                row.insert("vrf-id".into(), msg.get_u32(0x2C9401).unwrap_or(1).to_string());
+                row.insert(
+                    "vrf-id".into(),
+                    msg.get_u32(0x2C9401).unwrap_or(1).to_string(),
+                );
                 if let Some(d) = msg.get_msg(0x2C9402).and_then(decode_addr_submsg) {
                     row.insert("dst-address".into(), d);
                 }
-                row.insert("label".into(), msg.get_u32(0x2C9403).unwrap_or(16).to_string());
+                row.insert(
+                    "label".into(),
+                    msg.get_u32(0x2C9403).unwrap_or(16).to_string(),
+                );
             }
             match g.add_generic_entry(table, row) {
                 Ok(id) => {

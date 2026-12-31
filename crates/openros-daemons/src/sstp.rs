@@ -38,7 +38,10 @@ const PPP_IPCP: u16 = 0x8021;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SstpPacket {
-    Control { msg_type: u16, attrs: Vec<(u8, Vec<u8>)> },
+    Control {
+        msg_type: u16,
+        attrs: Vec<(u8, Vec<u8>)>,
+    },
     Data(Vec<u8>),
 }
 
@@ -104,7 +107,8 @@ pub fn decode_packet(buf: &[u8]) -> Result<Option<(SstpPacket, usize)>, String> 
                 break;
             }
             let attr_id = payload[off + 1];
-            let attr_len = (u16::from_be_bytes([payload[off + 2], payload[off + 3]]) & 0x0FFF) as usize;
+            let attr_len =
+                (u16::from_be_bytes([payload[off + 2], payload[off + 3]]) & 0x0FFF) as usize;
             if attr_len < 4 || off + attr_len > payload.len() {
                 break;
             }
@@ -284,9 +288,8 @@ where
                                     if pdata.len() >= 6 {
                                         let ulen = pdata[4] as usize;
                                         if 5 + ulen < pdata.len() {
-                                            let user =
-                                                String::from_utf8_lossy(&pdata[5..5 + ulen])
-                                                    .to_string();
+                                            let user = String::from_utf8_lossy(&pdata[5..5 + ulen])
+                                                .to_string();
                                             let plen_b = pdata[5 + ulen] as usize;
                                             let pass_start = 6 + ulen;
                                             let pass_end = (pass_start + plen_b).min(pdata.len());
@@ -315,11 +318,15 @@ where
                                                     if !ipcp_sent {
                                                         ipcp_sent = true;
                                                         let o = local_ip.octets();
-                                                        let ipcp_req =
-                                                            [1, 1, 0, 10, 3, 6, o[0], o[1], o[2], o[3]];
+                                                        let ipcp_req = [
+                                                            1, 1, 0, 10, 3, 6, o[0], o[1], o[2],
+                                                            o[3],
+                                                        ];
                                                         stream
                                                             .write_all(&encode_data(
-                                                                &wrap_ppp_frame(PPP_IPCP, &ipcp_req),
+                                                                &wrap_ppp_frame(
+                                                                    PPP_IPCP, &ipcp_req,
+                                                                ),
                                                             ))
                                                             .await?;
                                                     }
@@ -387,19 +394,30 @@ where
                                             // Config-Nak (code 3) proposing the allocated pool IP (+ DNS)
                                             let mut opts = Vec::new();
                                             let ro = lease.remote_ip.octets();
-                                            opts.extend_from_slice(&[3, 6, ro[0], ro[1], ro[2], ro[3]]);
-                                            if wants_dns1 && let Some(d1) = lease.dns_servers.first() {
+                                            opts.extend_from_slice(&[
+                                                3, 6, ro[0], ro[1], ro[2], ro[3],
+                                            ]);
+                                            if wants_dns1
+                                                && let Some(d1) = lease.dns_servers.first()
+                                            {
                                                 let d = d1.octets();
-                                                opts.extend_from_slice(&[129, 6, d[0], d[1], d[2], d[3]]);
+                                                opts.extend_from_slice(&[
+                                                    129, 6, d[0], d[1], d[2], d[3],
+                                                ]);
                                             }
-                                            if wants_dns2 && let Some(d2) = lease.dns_servers.get(1) {
+                                            if wants_dns2 && let Some(d2) = lease.dns_servers.get(1)
+                                            {
                                                 let d = d2.octets();
-                                                opts.extend_from_slice(&[131, 6, d[0], d[1], d[2], d[3]]);
+                                                opts.extend_from_slice(&[
+                                                    131, 6, d[0], d[1], d[2], d[3],
+                                                ]);
                                             }
                                             let mut nak = Vec::with_capacity(4 + opts.len());
                                             nak.push(3);
                                             nak.push(id);
-                                            nak.extend_from_slice(&((4 + opts.len()) as u16).to_be_bytes());
+                                            nak.extend_from_slice(
+                                                &((4 + opts.len()) as u16).to_be_bytes(),
+                                            );
                                             nak.extend_from_slice(&opts);
                                             stream
                                                 .write_all(&encode_data(&wrap_ppp_frame(

@@ -104,9 +104,7 @@ pub fn decrypt_frame(
 
     let last = *dec.last().ok_or("empty decrypted payload")?;
     let pad_len = if last == 0 { 1 } else { last as usize + 1 };
-    if pad_len > 16
-        || pad_len > dec.len()
-        || !dec[dec.len() - pad_len..].iter().all(|&b| b == last)
+    if pad_len > 16 || pad_len > dec.len() || !dec[dec.len() - pad_len..].iter().all(|&b| b == last)
     {
         return Err("WinBox custom padding error".into());
     }

@@ -130,9 +130,8 @@ fn main() -> ExitCode {
                 }
                 let snap = e.backend().snapshot();
                 let _ = openros_firewall::apply_nftables(&snap);
-                let _ = openros_firewall::conntrack::apply_conntrack_from_tables(
-                    &snap.generic_tables,
-                );
+                let _ =
+                    openros_firewall::conntrack::apply_conntrack_from_tables(&snap.generic_tables);
                 let _ = openros_engine::apply_qos_from_snapshot(&snap);
                 let _ = openros_routing::apply_routing_from_tables(&snap.generic_tables);
                 let _ = openros_engine::apply_vpn_and_ppp_from_snapshot(&snap);
@@ -386,9 +385,12 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
             let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
-            if let Err(e) =
-                rt.block_on(openros_proto_rest::serve_async(&listen_addr, engine, auth, tls))
-            {
+            if let Err(e) = rt.block_on(openros_proto_rest::serve_async(
+                &listen_addr,
+                engine,
+                auth,
+                tls,
+            )) {
                 eprintln!("rest error: {e}");
                 return ExitCode::FAILURE;
             }

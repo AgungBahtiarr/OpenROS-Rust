@@ -268,8 +268,7 @@ fn normalize_cidr(raw: &str) -> Option<(String, bool)> {
         {
             return Some((t.to_string(), false));
         }
-        if ip_s.parse::<std::net::Ipv6Addr>().is_ok()
-            && pfx_s.parse::<u8>().is_ok_and(|p| p <= 128)
+        if ip_s.parse::<std::net::Ipv6Addr>().is_ok() && pfx_s.parse::<u8>().is_ok_and(|p| p <= 128)
         {
             return Some((t.to_string(), true));
         }
@@ -353,7 +352,12 @@ pub fn render_tc_batch(
         };
 
         let (cid_down, cid_up) = simple_queue_class_ids(idx);
-        let qtype_name = q.queue_type.split('/').next().unwrap_or(&q.queue_type).trim();
+        let qtype_name = q
+            .queue_type
+            .split('/')
+            .next()
+            .unwrap_or(&q.queue_type)
+            .trim();
         let leaf = all_types
             .iter()
             .find(|t| t.name == qtype_name)
@@ -505,7 +509,12 @@ pub fn render_tc_batch(
             "qdisc replace dev {iface} parent 7100:{cid:x} handle {cid:x}: {leaf}"
         ));
         if !q.packet_mark.trim().is_empty() {
-            for mark in q.packet_mark.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+            for mark in q
+                .packet_mark
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
                 let fw = packet_mark_to_fwmark(mark);
                 lines.push(format!(
                     "filter replace dev {iface} protocol ip parent 7100: prio {filter_prio} handle {fw} fw flowid 7100:{cid:x}"
@@ -592,7 +601,9 @@ pub fn apply_tc_qos(
             {
                 let burst = (up_bps / 8 / 10).clamp(16_384, 1_048_576);
                 let _ = Command::new(tc)
-                    .args(["qdisc", "replace", "dev", iface, "handle", "ffff:", "ingress"])
+                    .args([
+                        "qdisc", "replace", "dev", iface, "handle", "ffff:", "ingress",
+                    ])
                     .output();
                 let _ = Command::new(tc)
                     .args([
@@ -658,7 +669,10 @@ pub fn read_tc_class_stats(ifaces: &[String]) -> BTreeMap<u16, TcClassStats> {
             } else if let Some(minor) = cur_minor {
                 if let Some(rest) = trimmed.strip_prefix("Sent ") {
                     let toks: Vec<&str> = rest.split_whitespace().collect();
-                    let bytes = toks.first().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+                    let bytes = toks
+                        .first()
+                        .and_then(|s| s.parse::<u64>().ok())
+                        .unwrap_or(0);
                     let pkts = toks.get(2).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
                     let dropped = rest
                         .split("dropped ")
@@ -710,7 +724,11 @@ mod tests {
         );
         assert_eq!(parse_rate_bps("512k").unwrap(), 512_000);
         assert_eq!(format_rate_bps(10_000_000), "10M");
-        assert!(default_queue_types().iter().any(|t| t.name == "default-small"));
+        assert!(
+            default_queue_types()
+                .iter()
+                .any(|t| t.name == "default-small")
+        );
 
         let qt = QueueType {
             name: "wan-cake".into(),

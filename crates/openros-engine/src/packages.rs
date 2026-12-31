@@ -276,8 +276,10 @@ pub fn is_newer_version(candidate: &str, installed: &str) -> bool {
                 !c_pre && i_pre
             }
         }
-        _ => candidate.trim().trim_start_matches(['v', 'V'])
-            != installed.trim().trim_start_matches(['v', 'V']),
+        _ => {
+            candidate.trim().trim_start_matches(['v', 'V'])
+                != installed.trim().trim_start_matches(['v', 'V'])
+        }
     }
 }
 
@@ -330,7 +332,9 @@ pub fn inspect_orospkg_tar(path: &Path) -> Result<(BTreeMap<String, String>, Vec
             .iter()
             .position(|&b| b == 0 || b == b' ')
             .unwrap_or(12);
-        let size_str = String::from_utf8_lossy(&header[124..124 + size_end]).trim().to_string();
+        let size_str = String::from_utf8_lossy(&header[124..124 + size_end])
+            .trim()
+            .to_string();
         let size = u64::from_str_radix(&size_str, 8).unwrap_or(0);
         if !name.is_empty() {
             entries.push(name.clone());
@@ -369,7 +373,11 @@ pub fn list_system_packages(paths: &PackagePaths) -> Vec<PackageEntry> {
     let sqfs_meta = fs::metadata(&sqfs_path).ok();
     let base_size = sqfs_meta.as_ref().map(|m| m.len()).unwrap_or(0);
     let base_time = file_mtime_u32(&sqfs_path)
-        .or_else(|| std::env::current_exe().ok().and_then(|p| file_mtime_u32(&p)))
+        .or_else(|| {
+            std::env::current_exe()
+                .ok()
+                .and_then(|p| file_mtime_u32(&p))
+        })
         .unwrap_or(1_735_000_000);
 
     let mut out = Vec::new();
@@ -397,10 +405,16 @@ pub fn list_system_packages(paths: &PackagePaths) -> Vec<PackageEntry> {
     for (sub_name, desc) in [
         ("system", "CLI, WinBox, REST API, WebFig, Backup & Logging"),
         ("routing", "BGP, OSPF, RIP, Static Routes & Policy Routing"),
-        ("security", "Firewall, NAT, Mangle, Raw, IPsec, WireGuard & Certs"),
+        (
+            "security",
+            "Firewall, NAT, Mangle, Raw, IPsec, WireGuard & Certs",
+        ),
         ("ppp", "PPPoE, PPTP, L2TP, SSTP & OpenVPN"),
         ("dhcp", "DHCP Server, Client, Relay & Address Pools"),
-        ("snmp", "SNMPv1/v2c Monitoring Agent & MikroTik/IF/HOST MIBs"),
+        (
+            "snmp",
+            "SNMPv1/v2c Monitoring Agent & MikroTik/IF/HOST MIBs",
+        ),
     ] {
         out.push(PackageEntry {
             name: sub_name.into(),
@@ -927,7 +941,8 @@ pub fn download_update(
         for ent in rd.flatten() {
             let p = ent.path();
             let fname = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
-            if fname.starts_with("openros-rust-") && fname.ends_with(".orospkg") && p != final_path {
+            if fname.starts_with("openros-rust-") && fname.ends_with(".orospkg") && p != final_path
+            {
                 let _ = fs::remove_file(p);
             }
         }
@@ -1013,7 +1028,9 @@ pub fn download_extra_package(
         || !entries.iter().any(|e| e == "manifest.env")
     {
         let _ = fs::remove_file(&part_path);
-        return Err(format!("downloaded archive for '{pkg_name}' is not a valid extra package"));
+        return Err(format!(
+            "downloaded archive for '{pkg_name}' is not a valid extra package"
+        ));
     }
 
     // Verify SHA256 against SHA256SUMS if available
@@ -1097,10 +1114,7 @@ mod tests {
 
     #[test]
     fn package_lifecycle_and_tar_manifest_inspection() {
-        let root = std::env::temp_dir().join(format!(
-            "openros-pkg-unit-{}",
-            std::process::id()
-        ));
+        let root = std::env::temp_dir().join(format!("openros-pkg-unit-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let paths = PackagePaths::from_files_dir(&root);
         fs::create_dir_all(&paths.packages_dir).unwrap();

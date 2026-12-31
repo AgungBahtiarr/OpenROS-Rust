@@ -230,7 +230,11 @@ mod tests {
         });
 
         let mut req = vec![MSG_SOLICIT, 0x11, 0x22, 0x33];
-        push_opt(&mut req, OPT_CLIENTID, &[0x00, 0x03, 0x00, 0x01, 0xAA, 0xBB]);
+        push_opt(
+            &mut req,
+            OPT_CLIENTID,
+            &[0x00, 0x03, 0x00, 0x01, 0xAA, 0xBB],
+        );
         push_opt(&mut req, OPT_IA_NA, &[0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
         let adv = handle_dhcpv6_packet(&mut st, &req).unwrap();
         assert_eq!(adv[0], MSG_ADVERTISE);

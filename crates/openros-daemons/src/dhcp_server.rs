@@ -416,7 +416,11 @@ impl DhcpServerState {
                     .or_default()
                     .requests += 1;
                 for srv in &relay.dhcp_servers {
-                    out_pkts.push((SocketAddr::V4(SocketAddrV4::new(*srv, 67)), src_ip, fwd.clone()));
+                    out_pkts.push((
+                        SocketAddr::V4(SocketAddrV4::new(*srv, 67)),
+                        src_ip,
+                        fwd.clone(),
+                    ));
                 }
             }
         } else if op == 2 {
@@ -508,9 +512,7 @@ impl DhcpServerState {
         }
         // Collect IPs already held by other MACs or reserved statically for other MACs
         let is_taken = |cand: Ipv4Addr| -> bool {
-            self.leases
-                .iter()
-                .any(|(m, l)| *m != mac && l.ip == cand)
+            self.leases.iter().any(|(m, l)| *m != mac && l.ip == cand)
                 || cfg
                     .static_leases
                     .iter()
@@ -815,11 +817,7 @@ pub async fn serve_udp_on_socket(
 mod tests {
     use super::*;
 
-    fn make_client_packet(
-        msg_type: u8,
-        mac: [u8; 6],
-        requested_ip: Option<Ipv4Addr>,
-    ) -> Vec<u8> {
+    fn make_client_packet(msg_type: u8, mac: [u8; 6], requested_ip: Option<Ipv4Addr>) -> Vec<u8> {
         let mut pkt = vec![0u8; 240];
         pkt[0] = 1;
         pkt[1] = 1;
@@ -962,7 +960,8 @@ mod tests {
             vrf: "main".into(),
         }]);
 
-        let mut discover = make_client_packet(DHCPDISCOVER, [0x02, 0xAA, 0xBB, 0xCC, 0xDD, 0x01], None);
+        let mut discover =
+            make_client_packet(DHCPDISCOVER, [0x02, 0xAA, 0xBB, 0xCC, 0xDD, 0x01], None);
         let peer: SocketAddr = "0.0.0.0:68".parse().unwrap();
 
         // 1. secs=0 < delay_threshold_secs=2 -> suppressed
@@ -987,7 +986,10 @@ mod tests {
         reply[0] = 2; // BOOTREPLY
         let reps = st.handle_relay_packet(&reply, "10.10.0.2:67".parse().unwrap());
         assert_eq!(reps.len(), 1);
-        assert_eq!(reps[0].0, "255.255.255.255:68".parse::<SocketAddr>().unwrap());
+        assert_eq!(
+            reps[0].0,
+            "255.255.255.255:68".parse::<SocketAddr>().unwrap()
+        );
         assert!(!reps[0].2[240..].windows(13).any(|w| w == b"router-core-1"));
         assert_eq!(st.relay_counters["relay1"].responses, 1);
 

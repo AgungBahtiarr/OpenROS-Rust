@@ -251,7 +251,8 @@ pub fn compute_profile_pba(
         let pub_idx = idx / blocks_per_pub;
         let slot = idx % blocks_per_pub;
         let p_start = (u32::from(prof.port_start) + (slot * eff_block_size) as u32) as u16;
-        let p_end = (u32::from(p_start) + eff_block_size as u32 - 1).min(u32::from(prof.port_end)) as u16;
+        let p_end =
+            (u32::from(p_start) + eff_block_size as u32 - 1).min(u32::from(prof.port_end)) as u16;
         allocs.push(PbaAllocation {
             profile: prof.name.clone(),
             private_ip: priv_ip.to_string(),
@@ -423,10 +424,7 @@ pub fn apply_cgnat_pba(
 }
 
 /// Export all active PBA allocations as RFC 4180 CSV for ISP compliance / audit.
-pub fn export_csv(
-    profiles: &[CgnatPbaProfile],
-    named_pools: &BTreeMap<String, String>,
-) -> String {
+pub fn export_csv(profiles: &[CgnatPbaProfile], named_pools: &BTreeMap<String, String>) -> String {
     let mut out = String::from("profile,private_ip,public_ip,port_start,port_end\n");
     for prof in profiles.iter().filter(|p| !p.disabled) {
         let (_, allocs) = compute_profile_pba(prof, named_pools);

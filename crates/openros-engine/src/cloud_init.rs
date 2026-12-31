@@ -138,9 +138,7 @@ fn normalize_cidr(addr: &str, netmask: Option<&str>) -> Option<String> {
         return None;
     }
     let _: Ipv4Addr = a.parse().ok()?;
-    let prefix = netmask
-        .and_then(ipv4_mask_to_prefix)
-        .unwrap_or(24);
+    let prefix = netmask.and_then(ipv4_mask_to_prefix).unwrap_or(24);
     Some(format!("{a}/{prefix}"))
 }
 
@@ -220,7 +218,10 @@ pub fn parse_meta_data(text: &str, out: &mut CloudInitConfig) {
             }
             if let Some((k, v)) = line.split_once(':') {
                 let key = k.trim();
-                if key == "openssh-key" || key == "ssh-key" || key.chars().all(|c| c.is_ascii_digit()) {
+                if key == "openssh-key"
+                    || key == "ssh-key"
+                    || key.chars().all(|c| c.is_ascii_digit())
+                {
                     push_ssh_key(&mut out.ssh_authorized_keys, v);
                     continue;
                 }
@@ -322,7 +323,9 @@ pub fn parse_user_data(text: &str, out: &mut CloudInitConfig) {
                 continue;
             }
             if let Some(rest) = trimmed.strip_prefix("- ") {
-                if cur_user_sub == "ssh_authorized_keys" && (is_ssh_key_str(rest) || !rest.contains(':')) {
+                if cur_user_sub == "ssh_authorized_keys"
+                    && (is_ssh_key_str(rest) || !rest.contains(':'))
+                {
                     if let Some(u) = cur_user.as_mut() {
                         push_or_append_ssh_key(&mut u.ssh_authorized_keys, rest);
                     } else {
@@ -785,9 +788,7 @@ pub fn map_cloud_iface_with_used(
     if let Some(want_mac) = mac {
         let want = want_mac.trim().to_lowercase();
         if !want.is_empty()
-            && let Some((name, _)) = live_ifaces
-                .iter()
-                .find(|(_, m)| m.to_lowercase() == want)
+            && let Some((name, _)) = live_ifaces.iter().find(|(_, m)| m.to_lowercase() == want)
         {
             return name.clone();
         }
@@ -953,7 +954,11 @@ fn install_ssh_authorized_keys(keys: &[String]) {
         return;
     }
     let content = format!("{}\n", keys.join("\n"));
-    for dir in ["/rw/etc/openros", "/root/.ssh", "/run/openros-ssh/admin/.ssh"] {
+    for dir in [
+        "/rw/etc/openros",
+        "/root/.ssh",
+        "/run/openros-ssh/admin/.ssh",
+    ] {
         let _ = fs::create_dir_all(dir);
     }
     let _ = fs::write("/rw/etc/openros/authorized_keys", &content);
@@ -1161,7 +1166,10 @@ pub fn apply_cloud_init_and_default_dhcp(
                         let _ = engine.add_generic_entry("user/ssh-keys", row);
                     }
                 }
-                actions.push(format!("cloud-init: installed {} SSH key(s)", all_keys.len()));
+                actions.push(format!(
+                    "cloud-init: installed {} SSH key(s)",
+                    all_keys.len()
+                ));
             }
 
             // Apply primary Proxmox/IDVE `user:` + `password:` (supports plaintext AND `$6$` crypt hashes!)
@@ -1411,7 +1419,12 @@ package_upgrade: true
         parse_user_data(user, &mut cfg);
         assert_eq!(cfg.hostname.as_deref(), Some("openros-vm"));
         assert_eq!(cfg.username.as_deref(), Some("dionipe"));
-        assert!(cfg.password.as_deref().unwrap().starts_with("$6$rounds=4096$"));
+        assert!(
+            cfg.password
+                .as_deref()
+                .unwrap()
+                .starts_with("$6$rounds=4096$")
+        );
         assert_eq!(
             cfg.ssh_authorized_keys,
             vec!["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestKey dionipe@macbook"]

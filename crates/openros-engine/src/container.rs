@@ -122,12 +122,11 @@ pub fn parse_image_ref(raw: &str) -> (String, String, String) {
     let (name_part, tag) = match without_digest.rfind(':') {
         Some(colon) if last_slash.is_none_or(|sl| colon > sl) => (
             &without_digest[..colon],
-            digest_opt.unwrap_or(&without_digest[colon + 1..]).to_string(),
+            digest_opt
+                .unwrap_or(&without_digest[colon + 1..])
+                .to_string(),
         ),
-        _ => (
-            without_digest,
-            digest_opt.unwrap_or("latest").to_string(),
-        ),
+        _ => (without_digest, digest_opt.unwrap_or("latest").to_string()),
     };
 
     let (registry, repo) = match name_part.split_once('/') {
@@ -295,7 +294,10 @@ pub fn build_oci_config_json(
             env_map.insert(k.clone(), v.clone());
         }
     }
-    let env_list: Vec<String> = env_map.into_iter().map(|(k, v)| format!("{k}={v}")).collect();
+    let env_list: Vec<String> = env_map
+        .into_iter()
+        .map(|(k, v)| format!("{k}={v}"))
+        .collect();
 
     let cwd = if image_workdir.trim().is_empty() {
         "/"
@@ -391,7 +393,9 @@ pub fn build_oci_config_json(
 /// Scaffold a minimal runnable BusyBox rootfs when no remote image or tarball is configured.
 fn scaffold_minimal_rootfs(root_dir: &Path) -> Result<(), String> {
     let rootfs = root_dir.join("rootfs");
-    for sub in ["bin", "sbin", "etc", "tmp", "proc", "dev", "sys", "var/log", "root"] {
+    for sub in [
+        "bin", "sbin", "etc", "tmp", "proc", "dev", "sys", "var/log", "root",
+    ] {
         fs::create_dir_all(rootfs.join(sub))
             .map_err(|e| format!("failed to create rootfs/{sub}: {e}"))?;
     }
@@ -406,8 +410,8 @@ fn scaffold_minimal_rootfs(root_dir: &Path) -> Result<(), String> {
     // Make busybox executable and link core applets (pure std via Command chmod/ln or unix symlink)
     let _ = Command::new("chmod").args(["0755"]).arg(&bb_dst).status();
     for applet in [
-        "sh", "ash", "sleep", "echo", "cat", "ls", "ps", "mkdir", "rm", "cp", "mv", "vi",
-        "grep", "awk", "sed", "ping", "wget", "nc", "env", "id", "uname", "hostname",
+        "sh", "ash", "sleep", "echo", "cat", "ls", "ps", "mkdir", "rm", "cp", "mv", "vi", "grep",
+        "awk", "sed", "ping", "wget", "nc", "env", "id", "uname", "hostname",
     ] {
         let link = rootfs.join("bin").join(applet);
         if !link.exists() {
@@ -482,9 +486,20 @@ fn fetch_registry_token(
         .map(String::from)
 }
 
-fn curl_get_json(curl: &str, url: &str, token: Option<&str>, accept: &str) -> Result<JsonValue, String> {
+fn curl_get_json(
+    curl: &str,
+    url: &str,
+    token: Option<&str>,
+    accept: &str,
+) -> Result<JsonValue, String> {
     let mut cmd = Command::new(curl);
-    cmd.args(["-fsSL", "--max-time", "30", "-H", &format!("Accept: {accept}")]);
+    cmd.args([
+        "-fsSL",
+        "--max-time",
+        "30",
+        "-H",
+        &format!("Accept: {accept}"),
+    ]);
     if let Some(t) = token {
         cmd.args(["-H", &format!("Authorization: Bearer {t}")]);
     }
@@ -520,7 +535,10 @@ fn extract_tar_into(tar_path: &Path, rootfs: &Path) -> Result<(), String> {
         .map_err(|e| format!("failed to run tar: {e}"))?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-        return Err(format!("tar extract failed ({}): {err}", tar_path.display()));
+        return Err(format!(
+            "tar extract failed ({}): {err}",
+            tar_path.display()
+        ));
     }
     Ok(())
 }
@@ -556,7 +574,10 @@ fn pull_remote_image(
         let chosen = list
             .iter()
             .find(|m| {
-                m.get("platform").and_then(|p| p.get("os")).and_then(|s| s.as_str()) == Some("linux")
+                m.get("platform")
+                    .and_then(|p| p.get("os"))
+                    .and_then(|s| s.as_str())
+                    == Some("linux")
                     && m.get("platform")
                         .and_then(|p| p.get("architecture"))
                         .and_then(|s| s.as_str())
@@ -627,7 +648,11 @@ fn pull_remote_image(
         if !layer_path.exists() {
             append_container_log(
                 &spec.root_dir,
-                &format!("Downloading layer {}/{} ({digest})...", idx + 1, layers.len()),
+                &format!(
+                    "Downloading layer {}/{} ({digest})...",
+                    idx + 1,
+                    layers.len()
+                ),
             );
             let tmp_path = layer_path.with_extension("part");
             let blob_url = format!("https://{registry}/v2/{repo}/blobs/{digest}");
@@ -658,7 +683,10 @@ fn pull_remote_image(
 
     append_container_log(
         &spec.root_dir,
-        &format!("Image {registry}/{repo}:{tag} extracted ({} layers)", layers.len()),
+        &format!(
+            "Image {registry}/{repo}:{tag} extracted ({} layers)",
+            layers.len()
+        ),
     );
     Ok((img_ep, img_cmd, img_env, img_wd))
 }
@@ -679,7 +707,11 @@ pub fn prepare_bundle(spec: &ContainerSpec, force_repull: bool) -> Result<(), St
     let mut img_env = Vec::new();
     let mut img_wd = String::new();
 
-    if !rootfs.exists() || fs::read_dir(&rootfs).map(|mut d| d.next().is_none()).unwrap_or(true) {
+    if !rootfs.exists()
+        || fs::read_dir(&rootfs)
+            .map(|mut d| d.next().is_none())
+            .unwrap_or(true)
+    {
         if !spec.file.trim().is_empty() {
             let src = if spec.file.starts_with('/') {
                 PathBuf::from(spec.file.trim())
@@ -709,8 +741,7 @@ pub fn prepare_bundle(spec: &ContainerSpec, force_repull: bool) -> Result<(), St
 
     if force_repull || !cfg_path.exists() {
         let cfg_str = build_oci_config_json(spec, &img_ep, &img_cmd, &img_env, &img_wd);
-        fs::write(&cfg_path, cfg_str)
-            .map_err(|e| format!("write {}: {e}", cfg_path.display()))?;
+        fs::write(&cfg_path, cfg_str).map_err(|e| format!("write {}: {e}", cfg_path.display()))?;
     }
 
     let autostart_flag = spec.root_dir.join("autostart");

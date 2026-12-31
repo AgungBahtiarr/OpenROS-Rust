@@ -181,7 +181,12 @@ fn render_dual_svg(title: &str, ds: &DualSeries) -> String {
         tx_pts.push_str(&format!("{x:.1},{yt:.1} "));
     }
     let rx_area = if n > 0 {
-        format!("{pad_l:.1},{:.1} {rx_pts}{:.1},{:.1}", pad_t + ph, w - pad_r, pad_t + ph)
+        format!(
+            "{pad_l:.1},{:.1} {rx_pts}{:.1},{:.1}",
+            pad_t + ph,
+            w - pad_r,
+            pad_t + ph
+        )
     } else {
         String::new()
     };
@@ -199,11 +204,31 @@ fn render_dual_svg(title: &str, ds: &DualSeries) -> String {
           </div>\
         </div>",
         html_esc(title),
-        if rx_area.is_empty() { String::new() } else { format!("<polygon points=\"{rx_area}\" fill=\"rgba(22,163,74,0.22)\"/>") },
-        if rx_pts.is_empty() { String::new() } else { format!("<polyline points=\"{rx_pts}\" fill=\"none\" stroke=\"#16a34a\" stroke-width=\"1.8\"/>") },
-        if tx_pts.is_empty() { String::new() } else { format!("<polyline points=\"{tx_pts}\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"1.8\"/>") },
-        fmt_bps(rx_max), fmt_bps(rx_avg), fmt_bps(rx_cur),
-        fmt_bps(tx_max), fmt_bps(tx_avg), fmt_bps(tx_cur)
+        if rx_area.is_empty() {
+            String::new()
+        } else {
+            format!("<polygon points=\"{rx_area}\" fill=\"rgba(22,163,74,0.22)\"/>")
+        },
+        if rx_pts.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "<polyline points=\"{rx_pts}\" fill=\"none\" stroke=\"#16a34a\" stroke-width=\"1.8\"/>"
+            )
+        },
+        if tx_pts.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "<polyline points=\"{tx_pts}\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"1.8\"/>"
+            )
+        },
+        fmt_bps(rx_max),
+        fmt_bps(rx_avg),
+        fmt_bps(rx_cur),
+        fmt_bps(tx_max),
+        fmt_bps(tx_avg),
+        fmt_bps(tx_cur)
     )
 }
 
@@ -218,7 +243,11 @@ fn render_single_svg(title: &str, vals: &[u32], max_cap: u32, is_pct: bool) -> S
     let ph = h - pad_t - pad_b;
 
     let (vmax, vavg, vcur) = series_stats(vals);
-    let peak = if is_pct { 100.0 } else { max_cap.max(vmax).max(1024) as f64 };
+    let peak = if is_pct {
+        100.0
+    } else {
+        max_cap.max(vmax).max(1024) as f64
+    };
     let fmt_v = |v: u32| if is_pct { format!("{v}%") } else { fmt_kib(v) };
 
     let mut grid = String::new();
@@ -236,12 +265,21 @@ fn render_single_svg(title: &str, vals: &[u32], max_cap: u32, is_pct: bool) -> S
     let n = vals.len();
     let mut pts = String::new();
     for (i, &val) in vals.iter().enumerate() {
-        let x = if n <= 1 { pad_l + pw } else { pad_l + (i as f64 / (n - 1) as f64) * pw };
+        let x = if n <= 1 {
+            pad_l + pw
+        } else {
+            pad_l + (i as f64 / (n - 1) as f64) * pw
+        };
         let y = pad_t + ph * (1.0 - (val as f64 / peak).min(1.0));
         pts.push_str(&format!("{x:.1},{y:.1} "));
     }
     let area = if n > 0 {
-        format!("{pad_l:.1},{:.1} {pts}{:.1},{:.1}", pad_t + ph, w - pad_r, pad_t + ph)
+        format!(
+            "{pad_l:.1},{:.1} {pts}{:.1},{:.1}",
+            pad_t + ph,
+            w - pad_r,
+            pad_t + ph
+        )
     } else {
         String::new()
     };
@@ -258,9 +296,22 @@ fn render_single_svg(title: &str, vals: &[u32], max_cap: u32, is_pct: bool) -> S
           </div>\
         </div>",
         html_esc(title),
-        if area.is_empty() { String::new() } else { format!("<polygon points=\"{area}\" fill=\"rgba(14,116,144,0.22)\"/>") },
-        if pts.is_empty() { String::new() } else { format!("<polyline points=\"{pts}\" fill=\"none\" stroke=\"var(--accent)\" stroke-width=\"1.8\"/>") },
-        fmt_v(vmax), fmt_v(vavg), fmt_v(vcur), fmt_v(peak as u32)
+        if area.is_empty() {
+            String::new()
+        } else {
+            format!("<polygon points=\"{area}\" fill=\"rgba(14,116,144,0.22)\"/>")
+        },
+        if pts.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "<polyline points=\"{pts}\" fill=\"none\" stroke=\"var(--accent)\" stroke-width=\"1.8\"/>"
+            )
+        },
+        fmt_v(vmax),
+        fmt_v(vavg),
+        fmt_v(vcur),
+        fmt_v(peak as u32)
     )
 }
 
@@ -279,7 +330,11 @@ fn graph_page_shell(
     };
     let mut sb_ifaces = String::new();
     for name in iface_names {
-        let act = if active_nav == format!("iface:{name}") { " active" } else { "" };
+        let act = if active_nav == format!("iface:{name}") {
+            " active"
+        } else {
+            ""
+        };
         sb_ifaces.push_str(&format!(
             "<a class=\"nav-item{act}\" href=\"/graphs/iface/{}/\">{}</a>",
             html_esc(name),
@@ -366,7 +421,11 @@ pub(crate) fn peer_matches_allow_cidr(peer_ip: &str, allow_list: &str) -> bool {
             }
             (std::net::IpAddr::V6(p6), std::net::IpAddr::V6(n6)) => {
                 let pfx = pfx_opt.unwrap_or(128).min(128);
-                let mask = if pfx == 0 { 0u128 } else { !0u128 << (128 - pfx) };
+                let mask = if pfx == 0 {
+                    0u128
+                } else {
+                    !0u128 << (128 - pfx)
+                };
                 if (u128::from(p6) & mask) == (u128::from(n6) & mask) {
                     return true;
                 }
@@ -417,14 +476,24 @@ pub(crate) fn handle_web_portals<B: SystemBackend>(
             .map(String::as_str)
             .unwrap_or("");
         let mut all_allow: Vec<&str> = Vec::new();
-        for r in iface_rules.iter().chain(res_rules.iter()).chain(queue_rules.iter()) {
+        for r in iface_rules
+            .iter()
+            .chain(res_rules.iter())
+            .chain(queue_rules.iter())
+        {
             if r.get("disabled").map(String::as_str) != Some("yes") {
-                all_allow.push(r.get("allow-address").map(String::as_str).unwrap_or("0.0.0.0/0"));
+                all_allow.push(
+                    r.get("allow-address")
+                        .map(String::as_str)
+                        .unwrap_or("0.0.0.0/0"),
+                );
             }
         }
         if !all_allow.is_empty()
             && !peer_ip.is_empty()
-            && !all_allow.iter().any(|cidr| peer_matches_allow_cidr(peer_ip, cidr))
+            && !all_allow
+                .iter()
+                .any(|cidr| peer_matches_allow_cidr(peer_ip, cidr))
         {
             return Some(HttpResponse::json(
                 403,
@@ -477,29 +546,85 @@ pub(crate) fn handle_web_portals<B: SystemBackend>(
                 render_single_svg("CPU Monthly Graph", &store.cpu.monthly, 100, true),
                 render_single_svg("CPU Yearly Graph", &store.cpu.yearly, 100, true),
             );
-            return Some(graph_page_shell("CPU", &identity, refresh, "cpu", &matched_iface_names, &body));
+            return Some(graph_page_shell(
+                "CPU",
+                &identity,
+                refresh,
+                "cpu",
+                &matched_iface_names,
+                &body,
+            ));
         }
 
         if matches!(path_only, "/graphs/ram" | "/graphs/ram/") {
             let body = format!(
                 "<div class=\"sec-h\">Resource Graph: Memory Usage</div>{}{}{}{}",
-                render_single_svg("Memory Daily Graph", &store.memory.daily, store.memory.total, false),
-                render_single_svg("Memory Weekly Graph", &store.memory.weekly, store.memory.total, false),
-                render_single_svg("Memory Monthly Graph", &store.memory.monthly, store.memory.total, false),
-                render_single_svg("Memory Yearly Graph", &store.memory.yearly, store.memory.total, false),
+                render_single_svg(
+                    "Memory Daily Graph",
+                    &store.memory.daily,
+                    store.memory.total,
+                    false
+                ),
+                render_single_svg(
+                    "Memory Weekly Graph",
+                    &store.memory.weekly,
+                    store.memory.total,
+                    false
+                ),
+                render_single_svg(
+                    "Memory Monthly Graph",
+                    &store.memory.monthly,
+                    store.memory.total,
+                    false
+                ),
+                render_single_svg(
+                    "Memory Yearly Graph",
+                    &store.memory.yearly,
+                    store.memory.total,
+                    false
+                ),
             );
-            return Some(graph_page_shell("Memory", &identity, refresh, "ram", &matched_iface_names, &body));
+            return Some(graph_page_shell(
+                "Memory",
+                &identity,
+                refresh,
+                "ram",
+                &matched_iface_names,
+                &body,
+            ));
         }
 
         if matches!(path_only, "/graphs/hdd" | "/graphs/hdd/") {
             let body = format!(
                 "<div class=\"sec-h\">Resource Graph: HDD Usage</div>{}{}{}{}",
                 render_single_svg("HDD Daily Graph", &store.hdd.daily, store.hdd.total, false),
-                render_single_svg("HDD Weekly Graph", &store.hdd.weekly, store.hdd.total, false),
-                render_single_svg("HDD Monthly Graph", &store.hdd.monthly, store.hdd.total, false),
-                render_single_svg("HDD Yearly Graph", &store.hdd.yearly, store.hdd.total, false),
+                render_single_svg(
+                    "HDD Weekly Graph",
+                    &store.hdd.weekly,
+                    store.hdd.total,
+                    false
+                ),
+                render_single_svg(
+                    "HDD Monthly Graph",
+                    &store.hdd.monthly,
+                    store.hdd.total,
+                    false
+                ),
+                render_single_svg(
+                    "HDD Yearly Graph",
+                    &store.hdd.yearly,
+                    store.hdd.total,
+                    false
+                ),
             );
-            return Some(graph_page_shell("HDD", &identity, refresh, "hdd", &matched_iface_names, &body));
+            return Some(graph_page_shell(
+                "HDD",
+                &identity,
+                refresh,
+                "hdd",
+                &matched_iface_names,
+                &body,
+            ));
         }
 
         if let Some(rest) = path_only.strip_prefix("/graphs/queue/") {
@@ -537,7 +662,12 @@ pub(crate) fn handle_web_portals<B: SystemBackend>(
                 let (rx_cur, tx_cur) = store
                     .interfaces
                     .get(name)
-                    .map(|tf| (tf.daily.rx.last().copied().unwrap_or(0), tf.daily.tx.last().copied().unwrap_or(0)))
+                    .map(|tf| {
+                        (
+                            tf.daily.rx.last().copied().unwrap_or(0),
+                            tf.daily.tx.last().copied().unwrap_or(0),
+                        )
+                    })
                     .unwrap_or((0, 0));
                 body.push_str(&format!(
                     "<a class=\"tile\" href=\"/graphs/iface/{}/\"><h3>{}</h3>\
@@ -566,7 +696,10 @@ pub(crate) fn handle_web_portals<B: SystemBackend>(
             .iter()
             .filter(|q| {
                 let qn = q.get("name").map(String::as_str).unwrap_or("");
-                !qn.is_empty() && active_q_rules.iter().any(|r| r.eq_ignore_ascii_case("all") || *r == qn)
+                !qn.is_empty()
+                    && active_q_rules
+                        .iter()
+                        .any(|r| r.eq_ignore_ascii_case("all") || *r == qn)
             })
             .collect();
         if !matched_queues.is_empty() {
@@ -591,14 +724,29 @@ pub(crate) fn handle_web_portals<B: SystemBackend>(
             );
         }
 
-        return Some(graph_page_shell("Overview", &identity, refresh, "index", &matched_iface_names, &body));
+        return Some(graph_page_shell(
+            "Overview",
+            &identity,
+            refresh,
+            "index",
+            &matched_iface_names,
+            &body,
+        ));
     }
 
     if req.method == "POST" && path_only == "/userman/api/customer" {
         let Ok(val) = serde_json::from_slice::<JsonValue>(&req.body) else {
-            return Some(HttpResponse::json(400, "Bad Request", &json!({"error": "invalid JSON"})));
+            return Some(HttpResponse::json(
+                400,
+                "Bad Request",
+                &json!({"error": "invalid JSON"}),
+            ));
         };
-        let u = val.get("username").and_then(|v| v.as_str()).unwrap_or("").trim();
+        let u = val
+            .get("username")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim();
         let p = val.get("password").and_then(|v| v.as_str()).unwrap_or("");
         let g = engine.lock().expect("engine mutex poisoned");
         let users = g.backend().list_generic("user-manager/user");

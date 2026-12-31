@@ -107,7 +107,9 @@ pub fn list_live_hosts(
                 );
                 m.insert(
                     "server".into(),
-                    a.get("server").cloned().unwrap_or_else(|| "hotspot1".into()),
+                    a.get("server")
+                        .cloned()
+                        .unwrap_or_else(|| "hotspot1".into()),
                 );
                 m.insert("bypassed".into(), "no".into());
                 m
@@ -205,7 +207,9 @@ pub fn authenticate_guest(
         if expected_pw != password {
             return Err("Invalid username or password".into());
         }
-        if let Some(req_ip) = u.get("address").filter(|s| !s.is_empty() && *s != "0.0.0.0")
+        if let Some(req_ip) = u
+            .get("address")
+            .filter(|s| !s.is_empty() && *s != "0.0.0.0")
             && req_ip != client_ip
         {
             return Err("User is restricted to a different IP address".into());

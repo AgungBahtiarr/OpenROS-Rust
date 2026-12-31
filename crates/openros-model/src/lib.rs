@@ -186,10 +186,15 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "system/logging/action",
         singleton: false,
-        columns: &["name", "target", "memory-lines", "remote", "remote-port", "comment"],
-        verbs: &[
-            "print", "add", "set", "remove", "comment", "find", "export",
+        columns: &[
+            "name",
+            "target",
+            "memory-lines",
+            "remote",
+            "remote-port",
+            "comment",
         ],
+        verbs: &["print", "add", "set", "remove", "comment", "find", "export"],
         description: "Logging targets (memory, disk, echo, remote syslog, script)",
     },
     MenuSpec {
@@ -292,7 +297,14 @@ pub const MENUS: &[MenuSpec] = &[
             "fingerprint",
         ],
         verbs: &[
-            "print", "add", "sign", "remove", "export-certificate", "import", "find", "export",
+            "print",
+            "add",
+            "sign",
+            "remove",
+            "export-certificate",
+            "import",
+            "find",
+            "export",
         ],
         description: "X.509 PKI certificate store (CA & leaf signing, PEM export/import)",
     },
@@ -442,7 +454,16 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "disk",
         singleton: false,
-        columns: &["slot", "device", "type", "model", "size", "fs", "label", "mount-point"],
+        columns: &[
+            "slot",
+            "device",
+            "type",
+            "model",
+            "size",
+            "fs",
+            "label",
+            "mount-point",
+        ],
         verbs: &["print"],
         description: "Detected storage block devices (/dev/vda, /dev/sda, /dev/nvme*)",
     },
@@ -463,7 +484,14 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "system/package",
         singleton: false,
-        columns: &["name", "version", "build-time", "size", "scheduled", "disabled"],
+        columns: &[
+            "name",
+            "version",
+            "build-time",
+            "size",
+            "scheduled",
+            "disabled",
+        ],
         verbs: &[
             "print",
             "enable",
@@ -508,13 +536,7 @@ pub const MENUS: &[MenuSpec] = &[
         path: "tool/proxy-lb/backend",
         singleton: false,
         columns: &[
-            "name",
-            "mode",
-            "balance",
-            "servers",
-            "check",
-            "disabled",
-            "comment",
+            "name", "mode", "balance", "servers", "check", "disabled", "comment",
         ],
         verbs: &["print", "add", "set", "remove", "enable", "disable", "find"],
         description: "HAProxy load balancer backend server pools",
@@ -587,7 +609,9 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "interface/bridge/vlan",
         singleton: false,
-        columns: &["bridge", "vlan-ids", "tagged", "untagged", "disabled", "comment"],
+        columns: &[
+            "bridge", "vlan-ids", "tagged", "untagged", "disabled", "comment",
+        ],
         verbs: &[
             "print", "add", "set", "remove", "enable", "disable", "comment", "find", "export",
         ],
@@ -610,7 +634,14 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "interface/bridge/filter",
         singleton: false,
-        columns: &["chain", "action", "in-interface", "mac-protocol", "disabled", "comment"],
+        columns: &[
+            "chain",
+            "action",
+            "in-interface",
+            "mac-protocol",
+            "disabled",
+            "comment",
+        ],
         verbs: &[
             "print", "add", "set", "remove", "enable", "disable", "comment", "find", "export",
         ],
@@ -619,7 +650,14 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "interface/bridge/nat",
         singleton: false,
-        columns: &["chain", "action", "in-interface", "out-interface", "disabled", "comment"],
+        columns: &[
+            "chain",
+            "action",
+            "in-interface",
+            "out-interface",
+            "disabled",
+            "comment",
+        ],
         verbs: &[
             "print", "add", "set", "remove", "enable", "disable", "comment", "find", "export",
         ],
@@ -669,7 +707,14 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "interface/gre",
         singleton: false,
-        columns: &["name", "local-address", "remote-address", "mtu", "disabled", "comment"],
+        columns: &[
+            "name",
+            "local-address",
+            "remote-address",
+            "mtu",
+            "disabled",
+            "comment",
+        ],
         verbs: &[
             "print", "add", "set", "remove", "enable", "disable", "comment", "find", "export",
         ],
@@ -678,7 +723,14 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "interface/ipip",
         singleton: false,
-        columns: &["name", "local-address", "remote-address", "mtu", "disabled", "comment"],
+        columns: &[
+            "name",
+            "local-address",
+            "remote-address",
+            "mtu",
+            "disabled",
+            "comment",
+        ],
         verbs: &[
             "print", "add", "set", "remove", "enable", "disable", "comment", "find", "export",
         ],
@@ -687,7 +739,14 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "interface/6to4",
         singleton: false,
-        columns: &["name", "local-address", "remote-address", "mtu", "disabled", "comment"],
+        columns: &[
+            "name",
+            "local-address",
+            "remote-address",
+            "mtu",
+            "disabled",
+            "comment",
+        ],
         verbs: &[
             "print", "add", "set", "remove", "enable", "disable", "comment", "find", "export",
         ],
@@ -1012,7 +1071,13 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "ip/ipsec/installed-sa",
         singleton: false,
-        columns: &["spi", "state", "src-address", "dst-address", "enc-algorithm"],
+        columns: &[
+            "spi",
+            "state",
+            "src-address",
+            "dst-address",
+            "enc-algorithm",
+        ],
         verbs: &["print"],
         description: "Installed kernel IPsec XFRM security associations",
     },
@@ -1130,7 +1195,14 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "interface/l2tp-client",
         singleton: false,
-        columns: &["name", "connect-to", "user", "profile", "use-ipsec", "disabled"],
+        columns: &[
+            "name",
+            "connect-to",
+            "user",
+            "profile",
+            "use-ipsec",
+            "disabled",
+        ],
         verbs: &[
             "print", "add", "set", "remove", "enable", "disable", "comment", "find", "export",
         ],
@@ -1207,7 +1279,15 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "interface/ovpn-client",
         singleton: false,
-        columns: &["name", "connect-to", "port", "protocol", "user", "profile", "disabled"],
+        columns: &[
+            "name",
+            "connect-to",
+            "port",
+            "protocol",
+            "user",
+            "profile",
+            "disabled",
+        ],
         verbs: &[
             "print", "add", "set", "remove", "enable", "disable", "comment", "find", "export",
         ],
@@ -1216,7 +1296,14 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "ppp/active",
         singleton: false,
-        columns: &["name", "service", "caller-id", "encoding", "address", "uptime"],
+        columns: &[
+            "name",
+            "service",
+            "caller-id",
+            "encoding",
+            "address",
+            "uptime",
+        ],
         verbs: &["print", "remove"],
         description: "Active PPP / VPN sessions",
     },
@@ -1265,7 +1352,9 @@ pub const MENUS: &[MenuSpec] = &[
         path: "ip/service",
         singleton: false,
         columns: &["name", "port", "address", "disabled"],
-        verbs: &["print", "add", "set", "remove", "enable", "disable", "export"],
+        verbs: &[
+            "print", "add", "set", "remove", "enable", "disable", "export",
+        ],
         description: "Management services (api, api-ssl, winbox, www, ssh)",
     },
     MenuSpec {
@@ -1379,7 +1468,14 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "ip/neighbor",
         singleton: false,
-        columns: &["interface", "address", "mac-address", "identity", "platform", "version"],
+        columns: &[
+            "interface",
+            "address",
+            "mac-address",
+            "identity",
+            "platform",
+            "version",
+        ],
         verbs: &["print"],
         description: "Live MNDP/LLDP discovered network neighbors",
     },
@@ -1407,7 +1503,13 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "ipv6/nd",
         singleton: false,
-        columns: &["interface", "ra-interval", "managed-address-configuration", "other-configuration", "disabled"],
+        columns: &[
+            "interface",
+            "ra-interval",
+            "managed-address-configuration",
+            "other-configuration",
+            "disabled",
+        ],
         verbs: &[
             "print", "add", "set", "remove", "enable", "disable", "find", "export",
         ],
@@ -1441,7 +1543,13 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "ipv6/dhcp-server",
         singleton: false,
-        columns: &["name", "interface", "address-pool", "lease-time", "disabled"],
+        columns: &[
+            "name",
+            "interface",
+            "address-pool",
+            "lease-time",
+            "disabled",
+        ],
         verbs: &[
             "print", "add", "set", "remove", "enable", "disable", "find", "export",
         ],
@@ -1450,7 +1558,16 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "ipv6/firewall/filter",
         singleton: false,
-        columns: &["chain", "action", "protocol", "src-address", "dst-port", "in-interface", "disabled", "comment"],
+        columns: &[
+            "chain",
+            "action",
+            "protocol",
+            "src-address",
+            "dst-port",
+            "in-interface",
+            "disabled",
+            "comment",
+        ],
         verbs: &[
             "print", "add", "set", "remove", "enable", "disable", "comment", "find", "export",
         ],
@@ -1459,7 +1576,14 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "ipv6/firewall/nat",
         singleton: false,
-        columns: &["chain", "action", "out-interface", "to-addresses", "disabled", "comment"],
+        columns: &[
+            "chain",
+            "action",
+            "out-interface",
+            "to-addresses",
+            "disabled",
+            "comment",
+        ],
         verbs: &[
             "print", "add", "set", "remove", "enable", "disable", "comment", "find", "export",
         ],
@@ -1496,14 +1620,18 @@ pub const MENUS: &[MenuSpec] = &[
         path: "ipv6/address",
         singleton: false,
         columns: &["address", "interface", "disabled", "comment"],
-        verbs: &["print", "add", "set", "remove", "enable", "disable", "find", "export"],
+        verbs: &[
+            "print", "add", "set", "remove", "enable", "disable", "find", "export",
+        ],
         description: "IPv6 interface addresses",
     },
     MenuSpec {
         path: "ipv6/route",
         singleton: false,
         columns: &["dst-address", "gateway", "distance", "disabled", "comment"],
-        verbs: &["print", "add", "remove", "enable", "disable", "find", "export"],
+        verbs: &[
+            "print", "add", "remove", "enable", "disable", "find", "export",
+        ],
         description: "IPv6 static routing table",
     },
     MenuSpec {
@@ -1588,7 +1716,14 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "tool/romon/port",
         singleton: false,
-        columns: &["interface", "forbid", "cost", "secrets", "disabled", "comment"],
+        columns: &[
+            "interface",
+            "forbid",
+            "cost",
+            "secrets",
+            "disabled",
+            "comment",
+        ],
         verbs: &[
             "print", "add", "set", "remove", "enable", "disable", "comment", "find", "export",
         ],
@@ -1597,13 +1732,7 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "ip/firewall/connection",
         singleton: false,
-        columns: &[
-            "protocol",
-            "src-address",
-            "dst-address",
-            "state",
-            "timeout",
-        ],
+        columns: &["protocol", "src-address", "dst-address", "state", "timeout"],
         verbs: &["print"],
         description: "Live kernel Netfilter connection tracking table",
     },
@@ -1674,7 +1803,9 @@ pub const MENUS: &[MenuSpec] = &[
         path: "ip/dns/static",
         singleton: false,
         columns: &["name", "address", "type", "disabled", "comment"],
-        verbs: &["print", "add", "set", "remove", "enable", "disable", "comment", "find", "export"],
+        verbs: &[
+            "print", "add", "set", "remove", "enable", "disable", "comment", "find", "export",
+        ],
         description: "Static DNS host records",
     },
     MenuSpec {
@@ -1687,7 +1818,15 @@ pub const MENUS: &[MenuSpec] = &[
     MenuSpec {
         path: "ip/dns/adlist",
         singleton: false,
-        columns: &["url", "file", "ssl-verify", "match-count", "name-count", "disabled", "comment"],
+        columns: &[
+            "url",
+            "file",
+            "ssl-verify",
+            "match-count",
+            "name-count",
+            "disabled",
+            "comment",
+        ],
         verbs: &[
             "print", "add", "set", "remove", "enable", "disable", "reload", "comment", "find",
             "export",

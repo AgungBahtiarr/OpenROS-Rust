@@ -483,8 +483,8 @@ fn verify_linux_crypt(password: &str, stored_hash: &str) -> bool {
             .map(ToString::to_string)
     };
 
-    let computed = run_mkpasswd("mkpasswd", None)
-        .or_else(|| run_mkpasswd("busybox", Some("mkpasswd")));
+    let computed =
+        run_mkpasswd("mkpasswd", None).or_else(|| run_mkpasswd("busybox", Some("mkpasswd")));
     let Some(computed) = computed else {
         return false;
     };
@@ -635,7 +635,10 @@ impl AuthStore {
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
-        let entry = self.login_failures.entry(peer_ip.to_string()).or_insert((0, now));
+        let entry = self
+            .login_failures
+            .entry(peer_ip.to_string())
+            .or_insert((0, now));
         if now.saturating_sub(entry.1) >= 300 {
             entry.0 = 1;
         } else {
@@ -741,10 +744,7 @@ impl AuthStore {
                 let Some(name) = u.get("name") else {
                     continue;
                 };
-                let group = u
-                    .get("group")
-                    .map(String::as_str)
-                    .unwrap_or("read");
+                let group = u.get("group").map(String::as_str).unwrap_or("read");
                 let password = u.get("password").map(String::as_str).unwrap_or("");
                 let comment = u.get("comment").map(String::as_str).unwrap_or("");
                 let disabled = u.get("disabled").map(String::as_str) == Some("yes");
@@ -892,7 +892,9 @@ mod tests {
         let hash = "$6$rounds=4096$testsalt$7T7zDYN/7i9k9DrQ5ozs5WYJ4KP0TH/jHwOYU4Yl5idWOMGsBCuHn/IYroZ0YrbiEpzDQ54Z8oPe/sdM0Hs7x0";
         assert!(is_crypt_hash(hash));
         let mut store = AuthStore::default();
-        store.add_user("dionipe", "full", hash, "cloud-init").unwrap();
+        store
+            .add_user("dionipe", "full", hash, "cloud-init")
+            .unwrap();
         assert_eq!(
             store.authenticate("dionipe", "hello", Policy::Web).unwrap(),
             "dionipe"

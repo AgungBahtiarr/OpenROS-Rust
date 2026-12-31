@@ -479,7 +479,11 @@ impl TorchAggregator {
             } else {
                 None
             },
-            dscp: if self.filter.show_dscp { pkt.dscp } else { None },
+            dscp: if self.filter.show_dscp {
+                pkt.dscp
+            } else {
+                None
+            },
         };
         let rev_key = FlowKey {
             eth_proto: fwd_key.eth_proto,
@@ -556,18 +560,25 @@ impl TorchAggregator {
                 e.cur_tx_pkts = 0;
                 e.cur_rx_pkts = 0;
             }
-            let (tx_bps, rx_bps, tx_pps, rx_pps) =
-                if !roll && e.rate_tx_bps == 0 && e.rate_rx_bps == 0 && (e.cur_tx_bytes > 0 || e.cur_rx_bytes > 0) {
-                    let preview_denom = elapsed.max(0.25);
-                    (
-                        ((e.cur_tx_bytes as f64) * 8.0 / preview_denom).round() as u64,
-                        ((e.cur_rx_bytes as f64) * 8.0 / preview_denom).round() as u64,
-                        ((e.cur_tx_pkts as f64) / preview_denom).round().max(if e.cur_tx_pkts > 0 { 1.0 } else { 0.0 }) as u32,
-                        ((e.cur_rx_pkts as f64) / preview_denom).round().max(if e.cur_rx_pkts > 0 { 1.0 } else { 0.0 }) as u32,
-                    )
-                } else {
-                    (e.rate_tx_bps, e.rate_rx_bps, e.rate_tx_pps, e.rate_rx_pps)
-                };
+            let (tx_bps, rx_bps, tx_pps, rx_pps) = if !roll
+                && e.rate_tx_bps == 0
+                && e.rate_rx_bps == 0
+                && (e.cur_tx_bytes > 0 || e.cur_rx_bytes > 0)
+            {
+                let preview_denom = elapsed.max(0.25);
+                (
+                    ((e.cur_tx_bytes as f64) * 8.0 / preview_denom).round() as u64,
+                    ((e.cur_rx_bytes as f64) * 8.0 / preview_denom).round() as u64,
+                    ((e.cur_tx_pkts as f64) / preview_denom)
+                        .round()
+                        .max(if e.cur_tx_pkts > 0 { 1.0 } else { 0.0 }) as u32,
+                    ((e.cur_rx_pkts as f64) / preview_denom)
+                        .round()
+                        .max(if e.cur_rx_pkts > 0 { 1.0 } else { 0.0 }) as u32,
+                )
+            } else {
+                (e.rate_tx_bps, e.rate_rx_bps, e.rate_tx_pps, e.rate_rx_pps)
+            };
             total_tx_bps = total_tx_bps.saturating_add(tx_bps);
             total_rx_bps = total_rx_bps.saturating_add(rx_bps);
             total_tx_pps = total_tx_pps.saturating_add(tx_pps);
@@ -611,7 +622,11 @@ pub struct LiveTorchHandle {
 }
 
 impl LiveTorchHandle {
-    pub fn start(interface: String, filter: TorchFilter, timeout: Duration) -> Result<Self, String> {
+    pub fn start(
+        interface: String,
+        filter: TorchFilter,
+        timeout: Duration,
+    ) -> Result<Self, String> {
         if interface.is_empty()
             || interface.len() > 32
             || !interface
@@ -790,7 +805,11 @@ pub fn sample_interface_torch(
     filter: TorchFilter,
     duration: Duration,
 ) -> Result<TorchSnapshot, String> {
-    let handle = LiveTorchHandle::start(interface.to_string(), filter, duration + Duration::from_secs(2))?;
+    let handle = LiveTorchHandle::start(
+        interface.to_string(),
+        filter,
+        duration + Duration::from_secs(2),
+    )?;
     std::thread::sleep(duration.clamp(Duration::from_millis(600), Duration::from_secs(10)));
     let snap = handle.poll()?;
     handle.stop();
@@ -892,7 +911,11 @@ mod tests {
         agg.ingest(&p_tx, t0);
         agg.ingest(&p_rx, t0);
         let snap = agg.snapshot(t0 + Duration::from_secs(1));
-        assert_eq!(snap.rows.len(), 1, "bidirectional packets must fold into 1 row");
+        assert_eq!(
+            snap.rows.len(),
+            1,
+            "bidirectional packets must fold into 1 row"
+        );
         assert_eq!(snap.rows[0].tx_bps, 8000);
         assert_eq!(snap.rows[0].rx_bps, 4000);
         assert_eq!(snap.rows[0].tx_pps, 1);
